@@ -18,7 +18,6 @@
       --accent-2: #0ea5e9;
       --accent-ink: #061320;
       --warn: #f59e0b;
-      --danger: #ef4444;
       --radius-sm: 8px;
       --radius-md: 12px;
       --shadow-doc: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06);
@@ -92,6 +91,7 @@
 
     .form-row { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #cbd5e1; }
     .form-row input[type="text"] { width: 100%; }
+    .form-row.focused > span { color: var(--accent); font-weight: 600; }
 
     main {
       flex: 1; overflow: auto; display: flex; justify-content: center; align-items: flex-start;
@@ -113,20 +113,47 @@
     }
     .comment-line:hover { border-bottom-color: #f59e0b; background: rgba(245, 158, 11, 0.24); }
 
+    /* Repères formulaire & aperçu texte en direct */
+    .form-layer { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+    .field-box {
+      position: absolute; border: 1px dashed rgba(2, 132, 199, 0.55);
+      background: rgba(56, 189, 248, 0.08); color: #0f172a;
+      display: flex; align-items: center; padding: 0 4px; overflow: hidden; white-space: nowrap;
+      font-family: Helvetica, Arial, sans-serif; font-weight: 600; border-radius: 2px;
+      transition: border-color .12s, background .12s, box-shadow .12s;
+    }
+    .field-box.active {
+      border: 2px solid #0284c7;
+      background: rgba(56, 189, 248, 0.20);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.35);
+      z-index: 5;
+    }
+
     /* Couche texte PDF.js pour sélection propre */
     .textLayer {
       position: absolute; inset: 0; overflow: hidden; opacity: 1; line-height: 1;
-      z-index: 3; user-select: none; pointer-events: none;
+      z-index: 4; user-select: none; pointer-events: none;
     }
     .textLayer.selectable { user-select: text; pointer-events: auto; cursor: text; }
     .textLayer span { color: transparent; position: absolute; white-space: pre; transform-origin: 0% 0%; }
     .textLayer.selectable ::selection { background: rgba(56, 189, 248, 0.35); }
 
     .sig-box {
-      position: absolute; z-index: 4; border: 2px dashed #0284c7; background: rgba(2, 132, 199, 0.14);
+      position: absolute; z-index: 6; border: 2px dashed #0284c7; background: rgba(2, 132, 199, 0.14);
       color: #0f172a; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 4px;
       transform: translate(-50%, -50%); pointer-events: none;
     }
+
+    /* Numéro de page flottant en bas (5s au clic) */
+    .page-badge {
+      position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%) translateY(10px);
+      z-index: 55; padding: 6px 14px; border-radius: 999px;
+      background: rgba(2, 6, 23, 0.9); color: #f8fafc;
+      border: 1px solid var(--border-strong); font-size: 12.5px; font-weight: 600;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+      opacity: 0; pointer-events: none; transition: opacity .22s ease, transform .22s ease;
+    }
+    .page-badge.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
 
     .tooltip {
       position: fixed; pointer-events: none; z-index: 70; display: none;
@@ -134,7 +161,6 @@
       border-radius: 8px; padding: 7px 10px; font-size: 12px; max-width: 300px; box-shadow: 0 12px 28px rgba(0,0,0,.45);
     }
 
-    /* Modale renommage fusion */
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(2, 6, 23, 0.72); display: none;
       align-items: center; justify-content: center; z-index: 80;
@@ -147,7 +173,7 @@
     .modal h3 { margin: 0; font-size: 15px; }
 
     @media print {
-      header, aside, .tooltip, .empty-state, .modal-backdrop, .textLayer { display: none !important; }
+      header, aside, .tooltip, .empty-state, .modal-backdrop, .textLayer, .page-badge, .field-box { display: none !important; }
       main { padding: 0; overflow: visible; background: none; }
       .page-wrap { box-shadow: none; }
     }
@@ -195,14 +221,10 @@
         <option value="rgba(244,114,182,.42)">Rose</option>
       </select>
       <button id="btnCommentSel" disabled>Commenter sélection</button>
-      <label style="font-size:12px;color:var(--muted);padding:0 4px;">Signature <input id="sigInput" type="file" accept="image/png,image/jpeg" style="max-width:120px" /></label>
-      <button id="btnSig" disabled>Poser</button>
       <button id="btnUndo" disabled>Annuler</button>
     </div>
 
     <div class="group">
-      <select id="imgFormat"><option value="image/png">PNG</option><option value="image/jpeg">JPEG</option></select>
-      <button id="btnImg" disabled>Export page</button>
       <button id="btnExport" class="primary" disabled>Sauver PDF</button>
       <button id="btnPrint" disabled>Imprimer</button>
     </div>
@@ -228,6 +250,14 @@
         <section class="card">
           <div class="card-head"><strong>Extraction</strong><button id="btnExtract" disabled>Extraire</button></div>
           <input id="extractRange" type="text" placeholder="Ex: 1-2, 4" />
+        </section>
+
+        <section class="card">
+          <strong>Export page (image)</strong>
+          <div class="row">
+            <select id="imgFormat"><option value="image/png">PNG</option><option value="image/jpeg">JPEG</option></select>
+            <button id="btnImg" disabled>Export page</button>
+          </div>
         </section>
 
         <section class="card">
@@ -268,7 +298,14 @@
 
       <div id="tab-form" class="tab-panel">
         <section class="card">
+          <strong>Signature</strong>
+          <input id="sigInput" type="file" accept="image/png,image/jpeg" />
+          <button id="btnSig" disabled>Poser sur le PDF</button>
+        </section>
+
+        <section class="card">
           <strong>Formulaire (AcroForm)</strong>
+          <div class="hint">Clique ou survole un champ pour voir son emplacement sur le PDF.</div>
           <div id="formFields"><span class="hint">Aucun formulaire chargé</span></div>
         </section>
       </div>
@@ -282,11 +319,13 @@
       <div id="pageWrap" class="page-wrap">
         <canvas id="pdfCanvas"></canvas>
         <div id="annoLayer" class="anno-layer"></div>
+        <div id="formLayer" class="form-layer"></div>
         <div id="textLayer" class="textLayer selectable"></div>
       </div>
     </main>
   </div>
 
+  <div id="pageBadge" class="page-badge">Page 0 / 0</div>
   <div id="tooltip" class="tooltip"></div>
 
   <div id="mergeModal" class="modal-backdrop">
@@ -318,14 +357,24 @@
 
     let pdfBytes = null, pdfDoc = null, docKey = "", baseName = "document", pageNum = 1, scale = 1.25;
     let highlightMode = true, sigMode = false, pendingSig = null, compressLevel = "medium";
-    let highlights = [], comments = [], customBookmarks = [], signatures = [], formValues = {};
+    let highlights = [], comments = [], customBookmarks = [], signatures = [], formValues = {}, fieldWidgets = [];
+    let focusedFieldName = "";
     const mergeQueue = [];
-    let insertBytes = null;
+    let insertBytes = null, badgeTimer = null;
 
     const PRESETS = {
       low:    { label: "petite",  quality: 0.82, scale: 1.2 },
       medium: { label: "moyenne", quality: 0.62, scale: 1.0 },
       max:    { label: "max",     quality: 0.42, scale: 0.8 }
+    };
+
+    const showPageBadge = () => {
+      if (!pdfDoc) return;
+      const badge = $("pageBadge");
+      badge.textContent = `Page ${pageNum} / ${pdfDoc.numPages}`;
+      badge.classList.add("visible");
+      clearTimeout(badgeTimer);
+      badgeTimer = setTimeout(() => badge.classList.remove("visible"), 5000);
     };
 
     const saveLocal = () => {
@@ -344,8 +393,15 @@
       const c = $("drawer").classList.toggle("collapsed");
       $("btnDrawer").classList.toggle("active", !c);
     };
+
     window.addEventListener("keydown", (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") { e.preventDefault(); $("btnDrawer").click(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") { e.preventDefault(); $("btnDrawer").click(); return; }
+      if ($("mergeModal").classList.contains("open")) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (!pdfDoc) return;
+      if (e.key === "ArrowLeft" && pageNum > 1) { pageNum--; renderPage(); showPageBadge(); }
+      if (e.key === "ArrowRight" && pageNum < pdfDoc.numPages) { pageNum++; renderPage(); showPageBadge(); }
     });
 
     document.querySelectorAll(".tab-btn").forEach(b => b.onclick = () => {
@@ -370,14 +426,14 @@
         pdfBytes = new Uint8Array(await file.arrayBuffer());
         docKey = `${baseName}_${pdfBytes.byteLength}`;
         pdfDoc = await pdfjsLib.getDocument({ data: pdfBytes.slice() }).promise;
-        pageNum = 1; signatures = []; formValues = {};
+        pageNum = 1; signatures = []; formValues = {}; fieldWidgets = []; focusedFieldName = "";
 
         const savedAnno = JSON.parse(localStorage.getItem(`selig_anno_${docKey}`) || "{}");
         highlights = savedAnno.highlights || [];
         comments = savedAnno.comments || [];
         customBookmarks = JSON.parse(localStorage.getItem(`selig_bm_${docKey}`) || "[]");
 
-        ["prevPage","nextPage","pageInput","zoomOut","zoomSelect","zoomIn","btnSearch","btnHighlight","btnCommentSel","btnAddBm","btnExtract","btnCompress","btnImg","btnExport","btnPrint","btnUndo"].forEach(id => $(id).disabled = false);
+        ["prevPage","nextPage","pageInput","zoomOut","zoomSelect","zoomIn","btnSearch","btnHighlight","btnCommentSel","btnAddBm","btnExtract","btnImg","btnCompress","btnExport","btnPrint","btnUndo"].forEach(id => $(id).disabled = false);
         $("pageCount").textContent = pdfDoc.numPages;
         $("compressInfo").textContent = `Taille source : ${Math.round(pdfBytes.byteLength / 1024)} Ko`;
         $("emptyState").style.display = "none";
@@ -386,6 +442,7 @@
         await renderBookmarks();
         await inspectFormFields();
         await renderPage();
+        showPageBadge();
         setStatus(`Ouvert : ${file.name}`);
       } catch (e) { console.error(e); setStatus("Erreur ouverture PDF"); }
     }
@@ -406,7 +463,6 @@
 
       const tl = $("textLayer");
       tl.innerHTML = "";
-      tl.style.setProperty("--scale-factor", scale);
       const textContent = await page.getTextContent();
       for (const item of textContent.items) {
         if (!("str" in item) || !item.str) continue;
@@ -421,7 +477,35 @@
         if (item.width) span.style.transform = `scaleX(${(item.width * scale) / Math.max(1, span.offsetWidth || (item.str.length * fontHeight * 0.5))})`;
         tl.appendChild(span);
       }
+
       renderAnnotations();
+      renderFormOverlay(vp);
+      renderCommentList();
+    }
+
+    function renderFormOverlay(vp) {
+      const layer = $("formLayer");
+      layer.innerHTML = "";
+      const widgets = fieldWidgets.filter(w => w.page === pageNum);
+      for (const w of widgets) {
+        const [x1, y1, x2, y2] = vp.convertToViewportRectangle(w.rect);
+        const left = Math.min(x1, x2), top = Math.min(y1, y2);
+        const width = Math.max(10, Math.abs(x2 - x1)), height = Math.max(10, Math.abs(y2 - y1));
+        const div = document.createElement("div");
+        div.className = "field-box" + (w.name === focusedFieldName ? " active" : "");
+        div.style.left = `${left}px`; div.style.top = `${top}px`; div.style.width = `${width}px`; div.style.height = `${height}px`;
+        div.style.fontSize = `${Math.max(9, Math.min(16, height * 0.72))}px`;
+        const val = formValues[w.name];
+        if (val?.kind === "checkbox") div.textContent = val.value ? "✓" : "";
+        else div.textContent = val?.value || "";
+        layer.appendChild(div);
+      }
+    }
+
+    function highlightFieldInSidebar(name) {
+      focusedFieldName = name;
+      document.querySelectorAll(".form-row").forEach(r => r.classList.toggle("focused", r.dataset.field === name));
+      if (pdfDoc) renderPage();
     }
 
     function getSelectionRectsInPage() {
@@ -451,10 +535,8 @@
         for (const r of hl.rects) {
           const div = document.createElement("div");
           div.className = "hl-rect";
-          div.style.left = `${r.x * w}px`;
-          div.style.top = `${r.y * h}px`;
-          div.style.width = `${r.w * w}px`;
-          div.style.height = `${r.h * h}px`;
+          div.style.left = `${r.x * w}px`; div.style.top = `${r.y * h}px`;
+          div.style.width = `${r.w * w}px`; div.style.height = `${r.h * h}px`;
           div.style.background = hl.color;
           layer.appendChild(div);
         }
@@ -464,14 +546,10 @@
         for (const r of c.rects) {
           const line = document.createElement("div");
           line.className = "comment-line";
-          line.style.left = `${r.x * w}px`;
-          line.style.top = `${(r.y + r.h) * h - 1}px`;
-          line.style.width = `${r.w * w}px`;
+          line.style.left = `${r.x * w}px`; line.style.top = `${(r.y + r.h) * h - 1}px`; line.style.width = `${r.w * w}px`;
           const show = (e) => {
             tooltip.textContent = c.text;
-            tooltip.style.left = `${e.clientX + 12}px`;
-            tooltip.style.top = `${e.clientY + 12}px`;
-            tooltip.style.display = "block";
+            tooltip.style.left = `${e.clientX + 12}px`; tooltip.style.top = `${e.clientY + 12}px`; tooltip.style.display = "block";
           };
           line.onmouseenter = line.onmousemove = show;
           line.onmouseleave = () => { tooltip.style.display = "none"; };
@@ -490,10 +568,8 @@
       layer.querySelectorAll(".sig-box").forEach(n => n.remove());
       for (const s of signatures.filter(x => x.page === pageNum)) {
         const div = document.createElement("div");
-        div.className = "sig-box";
-        div.textContent = "Signature";
-        div.style.left = `${s.x * w}px`;
-        div.style.top = `${s.y * h}px`;
+        div.className = "sig-box"; div.textContent = "Signature";
+        div.style.left = `${s.x * w}px`; div.style.top = `${s.y * h}px`;
         layer.appendChild(div);
       }
     }
@@ -531,20 +607,15 @@
       saveLocal(); renderAnnotations(); renderCommentList();
     };
 
-    $("btnHighlight").onclick = () => {
-      highlightMode = !highlightMode;
-      $("btnHighlight").classList.toggle("active", highlightMode);
-      setCursorMode();
-    };
-
+    $("btnHighlight").onclick = () => { highlightMode = !highlightMode; $("btnHighlight").classList.toggle("active", highlightMode); setCursorMode(); };
     $("zoomOut").onclick = () => { scale = Math.max(0.5, +(scale - 0.25).toFixed(2)); renderPage(); };
     $("zoomIn").onclick = () => { scale = Math.min(2.5, +(scale + 0.25).toFixed(2)); renderPage(); };
     $("zoomSelect").onchange = (e) => { scale = Number(e.target.value); renderPage(); };
 
     $("pdfInput").onchange = (e) => { loadFile(e.target.files?.[0]); e.target.value = ""; };
-    $("prevPage").onclick = () => { pageNum--; renderPage(); };
-    $("nextPage").onclick = () => { pageNum++; renderPage(); };
-    $("pageInput").onchange = (e) => { pageNum = Number(e.target.value) || 1; renderPage(); };
+    $("prevPage").onclick = () => { pageNum--; renderPage(); showPageBadge(); };
+    $("nextPage").onclick = () => { pageNum++; renderPage(); showPageBadge(); };
+    $("pageInput").onchange = (e) => { pageNum = Number(e.target.value) || 1; renderPage(); showPageBadge(); };
     $("btnPrint").onclick = () => window.print();
 
     $("btnSearch").onclick = async () => {
@@ -554,7 +625,7 @@
         const page = await pdfDoc.getPage(p);
         const tc = await page.getTextContent();
         if (tc.items.map(i => i.str).join(" ").toLowerCase().includes(q)) {
-          pageNum = p; await renderPage(); return setStatus(`Trouvé page ${p}`);
+          pageNum = p; await renderPage(); showPageBadge(); return setStatus(`Trouvé page ${p}`);
         }
       }
       setStatus("Aucune occurrence");
@@ -567,6 +638,7 @@
     };
     $("btnSig").onclick = () => { sigMode = !sigMode; $("btnSig").classList.toggle("active", sigMode); setCursorMode(); };
     $("pageWrap").onclick = (e) => {
+      showPageBadge();
       if (!sigMode || !pendingSig || !pdfDoc) return;
       const r = $("pageWrap").getBoundingClientRect();
       signatures.push({ page: pageNum, x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, w: 0.22, ...pendingSig });
@@ -583,23 +655,56 @@
 
     async function inspectFormFields() {
       const box = $("formFields"); box.innerHTML = "";
-      if (!PDFDocument) return;
+      fieldWidgets = [];
+      if (!PDFDocument || !pdfDoc) return;
       try {
         const doc = await PDFDocument.load(pdfBytes);
         const fields = doc.getForm().getFields();
         if (!fields.length) return (box.innerHTML = "<span class='hint'>Aucun champ AcroForm</span>");
+
+        const pageRefs = new Map();
+        for (let i = 0; i < pdfDoc.numPages; i++) {
+          const p = await pdfDoc.getPage(i + 1);
+          pageRefs.set(p._pdfPageRef?.toString() || String(i), i + 1);
+        }
+
         for (const f of fields) {
-          const name = f.getName(), row = document.createElement("div"); row.className = "form-row";
+          const name = f.getName();
+          const widgets = f.acroField?.getWidgets?.() || [];
+          for (const w of widgets) {
+            const rect = w.getRectangle?.();
+            if (!rect) continue;
+            const pRef = w.P?.()?.toString();
+            const pNum = pageRefs.get(pRef) || 1;
+            fieldWidgets.push({ name, page: pNum, rect: [rect.x, rect.y, rect.x + rect.width, rect.y + rect.height] });
+          }
+
+          const row = document.createElement("div"); row.className = "form-row"; row.dataset.field = name;
+          const jumpToField = async () => {
+            const target = fieldWidgets.find(w => w.name === name);
+            if (target && target.page !== pageNum) { pageNum = target.page; await renderPage(); showPageBadge(); }
+            highlightFieldInSidebar(name);
+          };
+          row.onmouseenter = () => highlightFieldInSidebar(name);
+          row.onmouseleave = () => { if (focusedFieldName === name) highlightFieldInSidebar(""); };
+
           if (f.constructor.name.includes("CheckBox")) {
             const lbl = document.createElement("label"), cb = document.createElement("input");
             cb.type = "checkbox"; cb.checked = f.isChecked();
             formValues[name] = { kind: "checkbox", value: cb.checked };
-            cb.onchange = () => { formValues[name] = { kind: "checkbox", value: cb.checked }; };
+            cb.onfocus = jumpToField;
+            cb.onchange = async () => { formValues[name] = { kind: "checkbox", value: cb.checked }; await jumpToField(); };
             lbl.append(cb, " ", name); row.appendChild(lbl);
           } else {
             const inp = document.createElement("input"); inp.type = "text"; inp.value = f.getText?.() || "";
             formValues[name] = { kind: "text", value: inp.value };
-            inp.oninput = () => { formValues[name] = { kind: "text", value: inp.value }; };
+            inp.onfocus = jumpToField;
+            inp.oninput = async () => {
+              formValues[name] = { kind: "text", value: inp.value };
+              const target = fieldWidgets.find(w => w.name === name);
+              if (target && target.page !== pageNum) { pageNum = target.page; await renderPage(); showPageBadge(); }
+              else renderPage();
+            };
             row.append(name, inp);
           }
           box.appendChild(row);
@@ -613,14 +718,14 @@
       if (outline?.length) {
         for (const it of outline) {
           const div = document.createElement("div"); div.className = "item bookmark"; div.textContent = `PDF : ${it.title}`;
-          div.onclick = async () => { const dest = typeof it.dest === "string" ? await pdfDoc.getDestination(it.dest) : it.dest; if (dest) { pageNum = (await pdfDoc.getPageIndex(dest[0])) + 1; renderPage(); } };
+          div.onclick = async () => { const dest = typeof it.dest === "string" ? await pdfDoc.getDestination(it.dest) : it.dest; if (dest) { pageNum = (await pdfDoc.getPageIndex(dest[0])) + 1; renderPage(); showPageBadge(); } };
           box.appendChild(div);
         }
       }
       customBookmarks.forEach((b, i) => {
         const div = document.createElement("div"); div.className = "item";
         const go = document.createElement("span"); go.className = "bookmark"; go.textContent = `★ ${b.label} (p.${b.page})`;
-        go.onclick = () => { pageNum = b.page; renderPage(); };
+        go.onclick = () => { pageNum = b.page; renderPage(); showPageBadge(); };
         const del = document.createElement("button"); del.textContent = "×";
         del.onclick = () => { customBookmarks.splice(i, 1); saveLocal(); renderBookmarks(); };
         div.append(go, del); box.appendChild(div);
@@ -654,9 +759,7 @@
     $("insertFileInput").onchange = async (e) => {
       const f = e.target.files?.[0]; if (!f) return;
       insertBytes = new Uint8Array(await f.arrayBuffer());
-      $("btnInsert").disabled = false;
-      setStatus(`Source insertion : ${f.name}`);
-      e.target.value = "";
+      $("btnInsert").disabled = false; setStatus(`Source insertion : ${f.name}`); e.target.value = "";
     };
     $("btnInsert").onclick = async () => {
       if (!pdfBytes || !insertBytes) return;
