@@ -44,11 +44,12 @@
     .brand-dot { width: 9px; height: 9px; border-radius: 999px; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
     .group { display: inline-flex; align-items: center; gap: 4px; padding: 3px; border-radius: var(--radius-sm); background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border); }
 
-    button, label.btn, input, select {
+    button, label.btn, input, select, textarea {
       background: var(--surface); color: var(--text); border: 1px solid var(--border);
       border-radius: 7px; padding: 6px 9px; font-size: 12.5px; outline: none; cursor: pointer;
+      font-family: inherit;
     }
-    input[type="number"], input[type="search"], input[type="text"] { cursor: text; }
+    input[type="number"], input[type="search"], input[type="text"], textarea { cursor: text; }
     button:hover:not(:disabled), label.btn:hover, select:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--border-strong); }
     button:disabled { opacity: .42; cursor: not-allowed; }
     button.primary, label.btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: var(--accent-ink); border: none; font-weight: 600; }
@@ -109,6 +110,7 @@
     .item button { padding: 2px 6px; font-size: 11px; flex-shrink: 0; }
     .bookmark { cursor: pointer; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .swatch { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; border: 1px solid rgba(255,255,255,.25); }
+    .inline-edit { flex: 1; min-width: 0; padding: 3px 6px; font-size: 12px; border-color: var(--accent); }
 
     .form-row { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #cbd5e1; }
     .form-row input[type="text"] { width: 100%; }
@@ -134,7 +136,7 @@
     .hl-rect.selected {
       outline: none;
       box-shadow: none;
-      filter: saturate(1.25);
+      filter: saturate(1.28);
     }
     .comment-line {
       position: absolute; height: 4px; border-bottom: 2px dotted #d97706;
@@ -192,10 +194,11 @@
     }
     .modal-backdrop.open { display: flex; }
     .modal {
-      width: min(400px, 92vw); background: var(--surface); border: 1px solid var(--border-strong);
+      width: min(420px, 92vw); background: var(--surface); border: 1px solid var(--border-strong);
       border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px;
     }
     .modal h3 { margin: 0; font-size: 15px; }
+    .modal textarea { width: 100%; min-height: 90px; resize: vertical; }
 
     @media print {
       header, aside, .tooltip, .empty-state, .modal-backdrop, .textLayer, .page-badge, .field-box, .hl-toolbar { display: none !important; }
@@ -207,7 +210,7 @@
 <body>
   <header>
     <button id="btnDrawer" class="active" title="Tiroir (Ctrl+B)">☰ Tiroir</button>
-    <button id="btnCommentsDrawer" title="Tiroir commentaires">💬 Commentaires</button>
+    <button id="btnCommentsDrawer" title="Afficher/masquer la liste des commentaires">💬 Commentaires</button>
     <div class="brand"><span class="brand-dot"></span>PDF by Selig</div>
 
     <div class="group">
@@ -239,25 +242,27 @@
       <button id="btnSearch" disabled>Chercher</button>
     </div>
 
-    <div class="group">
-      <button id="btnHighlight" class="active" disabled title="Sélectionne du texte pour surligner">Surligner</button>
-      <select id="color">
+    <div class="group" title="Mode d'interaction sur la page">
+      <button id="btnModeRead" disabled title="Cliquer sur les surlignages, commentaires ou cases à cocher">Lire</button>
+      <button id="btnHighlight" class="active" disabled title="Sélectionner du texte pour surligner">Surligner</button>
+      <select id="color" title="Couleur de surlignage">
         <option value="rgba(250,204,21,.45)">Jaune</option>
         <option value="rgba(74,222,128,.45)">Vert</option>
         <option value="rgba(244,114,182,.45)">Rose</option>
       </select>
-      <button id="btnCommentMode" disabled title="Sélectionne du texte pour ajouter un commentaire">Commenter</button>
-      <div id="hlToolbar" class="hl-toolbar">
-        <span>Surlignage :</span>
-        <select id="editHlColor">
-          <option value="rgba(250,204,21,.45)">Jaune</option>
-          <option value="rgba(74,222,128,.45)">Vert</option>
-          <option value="rgba(244,114,182,.45)">Rose</option>
-        </select>
-        <button id="btnRenameHl" type="button">Renommer</button>
-        <button id="btnDeleteHl" type="button" disabled>Supprimer</button>
-      </div>
+      <button id="btnCommentMode" disabled title="Sélectionner du texte pour ajouter un commentaire">Commenter</button>
       <button id="btnUndo" disabled>Annuler</button>
+    </div>
+
+    <div id="hlToolbar" class="hl-toolbar">
+      <span>Surlignage :</span>
+      <select id="editHlColor">
+        <option value="rgba(250,204,21,.45)">Jaune</option>
+        <option value="rgba(74,222,128,.45)">Vert</option>
+        <option value="rgba(244,114,182,.45)">Rose</option>
+      </select>
+      <button id="btnRenameHl" type="button">Renommer</button>
+      <button id="btnDeleteHl" type="button" disabled>Supprimer</button>
     </div>
 
     <div class="group">
@@ -278,7 +283,7 @@
       <div id="tab-tools" class="tab-panel active">
         <section class="card">
           <div class="card-head"><strong>Surlignages (page)</strong></div>
-          <div class="hint">Double-clique sur un nom (ou clique sur ✎) pour le renommer.</div>
+          <div class="hint">Clique sur <strong>✎</strong> pour renommer directement le surlignage.</div>
           <div id="highlightList"><span class="hint">Aucun surlignage</span></div>
         </section>
 
@@ -384,6 +389,18 @@
     </div>
   </div>
 
+  <div id="commentModal" class="modal-backdrop">
+    <div class="modal">
+      <h3 id="commentModalTitle">Commentaire</h3>
+      <textarea id="commentModalInput" placeholder="Écris ton commentaire..."></textarea>
+      <div class="row">
+        <button id="deleteCommentModal" type="button" style="display:none;color:#fca5a5;">Supprimer</button>
+        <button id="cancelCommentModal" type="button">Annuler</button>
+        <button id="saveCommentModal" class="primary" type="button">Valider</button>
+      </div>
+    </div>
+  </div>
+
   <script type="module">
     const $ = (id) => document.getElementById(id);
     const setStatus = (t) => { $("status").textContent = t; };
@@ -401,13 +418,13 @@
     }
 
     let pdfBytes = null, pdfDoc = null, docKey = "", baseName = "document", pageNum = 1, scale = 1.25;
-    let activeTool = "highlight"; // "highlight" | "comment" | "none"
+    let activeTool = "highlight"; // "read" | "highlight" | "comment"
     let sigMode = false, pendingSig = null, compressLevel = "medium";
     let highlights = [], comments = [], customBookmarks = [], signatures = [];
     let fieldWidgets = [], fieldValues = {}, focusedFieldKey = "";
-    let selectedHlId = "", activeCommentId = "";
+    let selectedHlId = "", editingHlId = "", activeCommentId = "";
     let insertedBytes = null, insertSourceBytes = null;
-    let modalAction = null;
+    let modalAction = null, commentModalAction = null, commentModalDelete = null;
     const mergeQueue = [];
     let badgeTimer = null;
 
@@ -434,6 +451,7 @@
 
     const setCursorMode = () => {
       const tl = $("textLayer");
+      $("btnModeRead").classList.toggle("active", !sigMode && activeTool === "read");
       $("btnHighlight").classList.toggle("active", !sigMode && activeTool === "highlight");
       $("btnCommentMode").classList.toggle("active", !sigMode && activeTool === "comment");
       if (sigMode) {
@@ -461,17 +479,11 @@
       $("btnDeleteHl").disabled = false;
     }
 
-    function renameHighlight(hlId) {
-      const hl = highlights.find(h => h.id === hlId);
-      if (!hl) return;
-      const next = prompt("Nom du surlignage :", hl.label || "Surlignage");
-      if (next === null) return;
-      const trimmed = next.trim();
-      if (trimmed) {
-        hl.label = trimmed;
-        saveLocal();
-        renderHighlightList();
-      }
+    function startInlineRename(hlId) {
+      editingHlId = hlId;
+      renderHighlightList();
+      const inp = document.querySelector(`input.inline-edit[data-hl-id="${hlId}"]`);
+      if (inp) { inp.focus(); inp.select(); }
     }
 
     function renderHighlightList() {
@@ -488,17 +500,40 @@
         const sw = document.createElement("span");
         sw.className = "swatch";
         sw.style.background = hl.color;
+
+        if (editingHlId === hl.id) {
+          const inp = document.createElement("input");
+          inp.type = "text";
+          inp.className = "inline-edit";
+          inp.dataset.hlId = hl.id;
+          inp.value = hl.label || `Surlignage #${idx + 1}`;
+          const commit = () => {
+            const val = inp.value.trim();
+            if (val) hl.label = val;
+            editingHlId = "";
+            saveLocal();
+            renderHighlightList();
+          };
+          inp.onkeydown = (e) => {
+            if (e.key === "Enter") { e.preventDefault(); commit(); }
+            if (e.key === "Escape") { editingHlId = ""; renderHighlightList(); }
+          };
+          inp.onblur = commit;
+          row.append(sw, inp);
+          box.appendChild(row);
+          return;
+        }
+
         const lbl = document.createElement("span");
         lbl.className = "bookmark";
         lbl.textContent = hl.label || `Surlignage #${idx + 1}`;
         lbl.title = lbl.textContent;
         lbl.onclick = () => { selectedHlId = hl.id; renderAnnotations(); };
-        lbl.ondblclick = (e) => { e.stopPropagation(); renameHighlight(hl.id); };
 
         const editBtn = document.createElement("button");
         editBtn.textContent = "✎";
         editBtn.title = "Renommer";
-        editBtn.onclick = (e) => { e.stopPropagation(); renameHighlight(hl.id); };
+        editBtn.onclick = (e) => { e.stopPropagation(); startInlineRename(hl.id); };
 
         const sel = document.createElement("select");
         sel.style.padding = "2px 4px";
@@ -524,6 +559,37 @@
       });
     }
 
+    function openCommentModal(title, initialText, onSave, onDelete = null) {
+      $("commentModalTitle").textContent = title;
+      $("commentModalInput").value = initialText || "";
+      $("deleteCommentModal").style.display = onDelete ? "inline-flex" : "none";
+      commentModalAction = onSave;
+      commentModalDelete = onDelete;
+      $("commentModal").classList.add("open");
+      setTimeout(() => { $("commentModalInput").focus(); $("commentModalInput").select(); }, 20);
+    }
+    const closeCommentModal = () => {
+      $("commentModal").classList.remove("open");
+      commentModalAction = null;
+      commentModalDelete = null;
+    };
+    $("cancelCommentModal").onclick = closeCommentModal;
+    $("saveCommentModal").onclick = () => {
+      const val = $("commentModalInput").value.trim();
+      const act = commentModalAction;
+      closeCommentModal();
+      if (val && act) act(val);
+    };
+    $("deleteCommentModal").onclick = () => {
+      const del = commentModalDelete;
+      closeCommentModal();
+      if (del) del();
+    };
+    $("commentModalInput").addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") $("saveCommentModal").click();
+      if (e.key === "Escape") closeCommentModal();
+    });
+
     $("btnDrawer").onclick = () => {
       const c = $("drawer").classList.toggle("collapsed");
       $("btnDrawer").classList.toggle("active", !c);
@@ -539,7 +605,7 @@
 
     window.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") { e.preventDefault(); $("btnDrawer").click(); return; }
-      if ($("nameModal").classList.contains("open")) return;
+      if ($("nameModal").classList.contains("open") || $("commentModal").classList.contains("open")) return;
       const tag = document.activeElement?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if ((e.key === "Delete" || e.key === "Backspace") && selectedHlId) {
@@ -616,7 +682,7 @@
         pdfBytes = new Uint8Array(await file.arrayBuffer());
         docKey = `${baseName}_${pdfBytes.byteLength}`;
         pdfDoc = await pdfjsLib.getDocument({ data: pdfBytes.slice() }).promise;
-        pageNum = 1; signatures = []; fieldWidgets = []; fieldValues = {}; focusedFieldKey = ""; selectedHlId = "";
+        pageNum = 1; signatures = []; fieldWidgets = []; fieldValues = {}; focusedFieldKey = ""; selectedHlId = ""; editingHlId = "";
 
         if (!keepAnnotations) {
           const savedAnno = JSON.parse(localStorage.getItem(`selig_anno_${docKey}`) || "{}");
@@ -625,7 +691,7 @@
           customBookmarks = JSON.parse(localStorage.getItem(`selig_bm_${docKey}`) || "[]");
         }
 
-        ["prevPage","nextPage","pageInput","zoomOut","zoomSelect","zoomIn","btnSearch","btnHighlight","btnCommentMode","btnAddBm","btnExtract","btnCompress","btnImg","btnExport","btnPrint","btnUndo"].forEach(id => $(id).disabled = false);
+        ["prevPage","nextPage","pageInput","zoomOut","zoomSelect","zoomIn","btnSearch","btnModeRead","btnHighlight","btnCommentMode","btnAddBm","btnExtract","btnCompress","btnImg","btnExport","btnPrint","btnUndo"].forEach(id => $(id).disabled = false);
         $("pageCount").textContent = pdfDoc.numPages;
         $("compressInfo").textContent = `Taille source : ${Math.round(pdfBytes.byteLength / 1024)} Ko`;
         $("emptyState").style.display = "none";
@@ -739,7 +805,6 @@
           h: r.height / wrapRect.height
         });
       }
-      // Fusionne les rectangles adjacents sur une même ligne pour un surlignage net
       raw.sort((a, b) => Math.abs(a.y - b.y) < 0.008 ? a.x - b.x : a.y - b.y);
       const merged = [];
       for (const r of raw) {
@@ -788,7 +853,7 @@
           };
           line.onmouseenter = line.onmousemove = show;
           line.onmouseleave = () => { tooltip.style.display = "none"; };
-          line.ondblclick = (e) => { e.stopPropagation(); editComment(c.id); };
+          line.onclick = (e) => { e.stopPropagation(); activeCommentId = c.id; editComment(c.id); };
           layer.appendChild(line);
         }
       }
@@ -806,11 +871,19 @@
     function editComment(id) {
       const c = comments.find(x => x.id === id);
       if (!c) return;
-      const next = prompt("Modifier le commentaire (vide pour supprimer) :", c.text);
-      if (next === null) return;
-      if (next.trim() === "") comments = comments.filter(x => x.id !== id);
-      else c.text = next.trim();
-      saveLocal(); renderAnnotations(); renderCommentList();
+      openCommentModal(
+        `Modifier le commentaire (p.${c.page})`,
+        c.text,
+        (nextText) => {
+          c.text = nextText;
+          saveLocal(); renderAnnotations(); renderCommentList();
+        },
+        () => {
+          comments = comments.filter(x => x.id !== id);
+          if (activeCommentId === id) activeCommentId = "";
+          saveLocal(); renderAnnotations(); renderCommentList();
+        }
+      );
     }
 
     function renderCommentList() {
@@ -831,15 +904,18 @@
           else renderAnnotations();
           renderCommentList();
         };
-        span.ondblclick = (e) => { e.stopPropagation(); editComment(c.id); };
+        const editBtn = document.createElement("button");
+        editBtn.textContent = "✎";
+        editBtn.title = "Modifier";
+        editBtn.onclick = (e) => { e.stopPropagation(); editComment(c.id); };
         const del = document.createElement("button"); del.textContent = "×";
         del.onclick = (e) => { e.stopPropagation(); comments = comments.filter(x => x.id !== c.id); saveLocal(); renderAnnotations(); renderCommentList(); };
-        row.append(span, del); box.appendChild(row);
+        row.append(span, editBtn, del); box.appendChild(row);
       }
     }
     $("commentSearch").oninput = renderCommentList;
 
-    $("textLayer").onmouseup = () => {
+    $("textLayer").addEventListener("mouseup", () => {
       if (!pdfDoc || sigMode) return;
       const sel = window.getSelection();
       const selectedText = sel ? sel.toString().trim() : "";
@@ -856,32 +932,24 @@
         saveLocal();
         renderAnnotations();
       } else if (activeTool === "comment") {
-        const text = prompt("Commentaire sur la sélection :");
+        const savedRects = rects.map(r => ({ ...r }));
+        const savedPage = pageNum;
         sel.removeAllRanges();
-        if (!text || !text.trim()) return;
-        const id = crypto.randomUUID();
-        comments.push({ id, page: pageNum, text: text.trim(), rects });
-        activeCommentId = id;
-        $("commentsDrawer").classList.add("open");
-        $("btnCommentsDrawer").classList.add("active");
-        saveLocal();
-        renderAnnotations();
-        renderCommentList();
+        openCommentModal(
+          `Nouveau commentaire (p.${savedPage})`,
+          "",
+          (text) => {
+            const id = crypto.randomUUID();
+            comments.push({ id, page: savedPage, text, rects: savedRects });
+            activeCommentId = id;
+            $("commentsDrawer").classList.add("open");
+            $("btnCommentsDrawer").classList.add("active");
+            saveLocal();
+            renderAnnotations();
+            renderCommentList();
+          }
+        );
       }
-    };
-
-    $("textLayer").addEventListener("click", (e) => {
-      const sel = window.getSelection();
-      if (sel && !sel.isCollapsed) return;
-      const r = $("pageWrap").getBoundingClientRect();
-      const nx = (e.clientX - r.left) / r.width;
-      const ny = (e.clientY - r.top) / r.height;
-      const hit = [...highlights].reverse().find(hl =>
-        hl.page === pageNum &&
-        hl.rects.some(rc => nx >= rc.x && nx <= rc.x + rc.w && ny >= rc.y && ny <= rc.y + rc.h)
-      );
-      selectedHlId = hit ? hit.id : "";
-      renderAnnotations();
     });
 
     $("editHlColor").onchange = (e) => {
@@ -891,7 +959,7 @@
       saveLocal();
       renderAnnotations();
     };
-    $("btnRenameHl").onclick = () => { if (selectedHlId) renameHighlight(selectedHlId); };
+    $("btnRenameHl").onclick = () => { if (selectedHlId) startInlineRename(selectedHlId); };
     $("btnDeleteHl").onclick = () => {
       if (!selectedHlId) return;
       highlights = highlights.filter(h => h.id !== selectedHlId);
@@ -899,16 +967,23 @@
       saveLocal(); renderAnnotations();
     };
 
+    $("btnModeRead").onclick = () => {
+      sigMode = false; $("btnSig").classList.remove("active");
+      activeTool = "read";
+      setCursorMode();
+      setStatus("Mode lecture — clique sur un surlignage ou une case");
+    };
     $("btnHighlight").onclick = () => {
       sigMode = false; $("btnSig").classList.remove("active");
-      activeTool = activeTool === "highlight" ? "none" : "highlight";
+      activeTool = "highlight";
       setCursorMode();
+      setStatus("Mode surlignage — sélectionne du texte");
     };
     $("btnCommentMode").onclick = () => {
       sigMode = false; $("btnSig").classList.remove("active");
-      activeTool = activeTool === "comment" ? "none" : "comment";
+      activeTool = "comment";
       setCursorMode();
-      if (activeTool === "comment") setStatus("Sélectionne du texte pour commenter");
+      setStatus("Mode commentaire — sélectionne du texte");
     };
 
     $("zoomOut").onclick = () => { scale = Math.max(0.5, +(scale - 0.25).toFixed(2)); renderPage(); };
@@ -1033,7 +1108,13 @@
       });
       if (!outline?.length && !customBookmarks.length) box.innerHTML = "<span class='hint'>Aucun signet</span>";
     }
-    $("btnAddBm").onclick = () => { const label = prompt("Nom du signet :", `Page ${pageNum}`); if (!label) return; customBookmarks.push({ page: pageNum, label }); saveLocal(); renderBookmarks(); };
+    $("btnAddBm").onclick = () => {
+      openNameModal("Nom du signet", `Page ${pageNum}`, (label) => {
+        customBookmarks.push({ page: pageNum, label });
+        saveLocal();
+        renderBookmarks();
+      });
+    };
 
     function parseRange(str, max) {
       const set = new Set();
