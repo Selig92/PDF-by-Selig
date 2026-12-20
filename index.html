@@ -64,18 +64,7 @@
     button.danger { color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); background: rgba(239, 68, 68, 0.12); }
     button.danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.24); border-color: rgba(239, 68, 68, 0.55); }
 
-    .hl-toolbar {
-      display: none;
-      align-items: center;
-      gap: 6px;
-      padding: 3px 8px;
-      border-radius: 8px;
-      background: rgba(2, 6, 23, 0.94);
-      border: 1px solid var(--border-strong);
-      font-size: 12px;
-    }
-    .hl-toolbar.visible { display: inline-flex; }
-    .hl-toolbar button { padding: 4px 8px; font-size: 11.5px; }
+    .search-count { font-size: 11.5px; color: var(--muted); padding: 0 4px; min-width: 38px; text-align: center; }
 
     .status-pill {
       margin-left: auto; padding: 5px 10px; border-radius: 999px;
@@ -107,7 +96,7 @@
     .drawer-handle:hover { background: var(--surface-hover); color: #e0f2fe; }
 
     aside.comments-drawer {
-      width: 320px; flex-shrink: 0; background: rgba(15, 23, 42, 0.96);
+      width: 330px; flex-shrink: 0; background: rgba(15, 23, 42, 0.96);
       border-left: 1px solid var(--border); padding: 12px; overflow-y: auto;
       display: none; flex-direction: column; gap: 10px;
     }
@@ -148,6 +137,7 @@
       padding: 16px 24px 28px; position: relative;
       background-image: radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px);
       background-size: 20px 20px;
+      touch-action: pan-x pan-y;
     }
     main.dragover { outline: 2px dashed var(--accent); outline-offset: -12px; }
 
@@ -167,7 +157,11 @@
     .empty-state { margin: auto; text-align: center; max-width: 380px; padding: 30px; border-radius: 16px; background: rgba(17, 24, 39, 0.78); border: 1px dashed var(--border-strong); color: var(--muted); }
     .empty-state h2 { margin: 0 0 8px; color: var(--text); font-size: 17px; }
 
-    .page-wrap { position: relative; background: #fff; border-radius: 3px; box-shadow: var(--shadow-doc); display: none; }
+    .page-wrap { position: relative; background: #fff; border-radius: 3px; box-shadow: var(--shadow-doc); display: none; transform-origin: top center; }
+    .search-layer { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+    .search-hit { position: absolute; border-radius: 2px; background: rgba(148, 163, 184, 0.45); mix-blend-mode: multiply; }
+    .search-hit.current { background: rgba(100, 116, 139, 0.58); box-shadow: inset 0 -2px 0 #334155; }
+
     .anno-layer { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
     .hl-rect { position: absolute; border-radius: 2px; pointer-events: auto; cursor: pointer; mix-blend-mode: multiply; }
     .hl-rect.selected { outline: none; box-shadow: none; filter: saturate(1.28); }
@@ -206,15 +200,6 @@
       transform: translate(-50%, -50%); pointer-events: none;
     }
 
-    .page-badge {
-      position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%) translateY(10px);
-      z-index: 55; padding: 6px 14px; border-radius: 999px;
-      background: rgba(2, 6, 23, 0.9); color: #f8fafc;
-      border: 1px solid var(--border-strong); font-size: 12.5px; font-weight: 600;
-      opacity: 0; pointer-events: none; transition: opacity .22s ease, transform .22s ease;
-    }
-    .page-badge.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
-
     .tooltip {
       position: fixed; pointer-events: none; z-index: 70; display: none;
       background: rgba(2, 6, 23, 0.96); color: #f8fafc; border: 1px solid var(--border-strong);
@@ -235,9 +220,9 @@
     .modal textarea { width: 100%; min-height: 90px; resize: vertical; }
 
     @media print {
-      header, .drawer-wrap, aside, .tooltip, .empty-state, .modal-backdrop, .textLayer, .page-badge, .page-bar, .field-box, .hl-toolbar { display: none !important; }
+      header, .drawer-wrap, aside, .tooltip, .empty-state, .modal-backdrop, .textLayer, .page-bar, .field-box, .search-layer { display: none !important; }
       main { padding: 0; overflow: visible; background: none; }
-      .page-wrap { box-shadow: none; }
+      .page-wrap { box-shadow: none; transform: none !important; }
     }
   </style>
 </head>
@@ -254,33 +239,28 @@
     <div class="group">
       <button id="zoomOut" disabled title="Dézoomer">➖</button>
       <select id="zoomSelect" disabled title="Niveau de zoom">
+        <option value="0.5">50%</option>
         <option value="0.75">75%</option>
         <option value="1">100%</option>
         <option value="1.25" selected>125%</option>
         <option value="1.5">150%</option>
         <option value="2">200%</option>
+        <option value="2.5">250%</option>
+        <option value="3">300%</option>
       </select>
       <button id="zoomIn" disabled title="Zoomer">➕</button>
     </div>
 
     <div class="group">
       <input id="searchInput" type="search" placeholder="Rechercher..." style="width:130px" />
-      <button id="btnSearch" disabled>🔍 Chercher</button>
+      <button id="btnSearch" disabled>🔍</button>
+      <button id="btnSearchPrev" disabled title="Occurrence précédente">↑</button>
+      <button id="btnSearchNext" disabled title="Occurrence suivante">↓</button>
+      <span id="searchCount" class="search-count">—</span>
     </div>
 
     <button id="btnPrint" disabled>🖨️ Imprimer</button>
-    <button id="btnCommentsDrawer" title="Afficher/masquer le panneau des commentaires">💬 Commentaires</button>
-
-    <div id="hlToolbar" class="hl-toolbar">
-      <span>🖍️</span>
-      <select id="editHlColor">
-        <option value="rgba(250,204,21,.45)">Jaune</option>
-        <option value="rgba(74,222,128,.45)">Vert</option>
-        <option value="rgba(244,114,182,.45)">Rose</option>
-      </select>
-      <button id="btnRenameHl" type="button">✎</button>
-      <button id="btnDeleteHl" type="button" disabled>🗑️</button>
-    </div>
+    <button id="btnCommentsDrawer" title="Afficher/masquer les commentaires et surlignages">💬 Annotations</button>
 
     <span id="status" class="status-pill">Initialisation...</span>
   </header>
@@ -295,10 +275,10 @@
 
         <div id="tab-tools" class="tab-panel active">
           <section class="card">
-            <strong>🎯 Mode d'interaction</strong>
+            <strong>🎯 Mode d’interaction</strong>
             <div class="mode-grid">
-              <button id="btnModeRead" disabled title="Cliquer sur les surlignages, commentaires ou cases à cocher">📖 Lire</button>
-              <button id="btnHighlight" class="active" disabled title="Sélectionner du texte pour surligner">🖍️ Surligner</button>
+              <button id="btnModeRead" class="active" disabled title="Cliquer sur les surlignages, commentaires ou cases à cocher">📖 Lire</button>
+              <button id="btnHighlight" disabled title="Sélectionner du texte pour surligner">🖍️ Surligner</button>
               <button id="btnCommentMode" disabled title="Sélectionner du texte pour commenter">💬 Commenter</button>
             </div>
             <div class="row" style="align-items:center;">
@@ -312,19 +292,13 @@
           </section>
 
           <section class="card">
-            <div class="card-head"><strong>🖍️ Surlignages (page)</strong></div>
-            <div class="hint">Clique sur <strong>✎</strong> pour renommer directement le surlignage.</div>
-            <div id="highlightList"><span class="hint">Aucun surlignage</span></div>
-          </section>
-
-          <section class="card">
             <div class="card-head"><strong>🔖 Signets</strong><button id="btnAddBm" disabled>+ Page</button></div>
             <div id="bookmarks"></div>
           </section>
 
           <section class="card">
             <div class="card-head"><strong>✂️ Extraction</strong><button id="btnExtract" disabled>Extraire...</button></div>
-            <input id="extractRange" type="text" placeholder="Ex: 1-2, 4" />
+            <input id="extractRange" type="text" placeholder="Ex : 1-2, 4" />
           </section>
 
           <section class="card">
@@ -339,7 +313,7 @@
             <strong>➕ Insérer des pages</strong>
             <label class="btn">📎 Choisir PDF source <input id="insertFileInput" type="file" accept=".pdf,application/pdf" hidden /></label>
             <div class="row">
-              <input id="insertRange" type="text" placeholder="Pages (ex: 1, 3-4)" />
+              <input id="insertRange" type="text" placeholder="Pages (ex : 1, 3-4)" />
               <input id="insertPos" type="number" min="1" value="1" title="Position d'insertion" style="width:74px;flex:none" />
             </div>
             <div class="row">
@@ -400,6 +374,7 @@
 
       <div id="pageWrap" class="page-wrap">
         <canvas id="pdfCanvas"></canvas>
+        <div id="searchLayer" class="search-layer"></div>
         <div id="annoLayer" class="anno-layer"></div>
         <div id="formLayer" class="form-layer"></div>
         <div id="textLayer" class="textLayer"></div>
@@ -413,10 +388,15 @@
         <div class="hint">Sélectionne du texte sur le PDF en mode <strong>Commenter</strong>.</div>
         <div id="commentList"></div>
       </div>
+
+      <div class="card">
+        <div class="card-head"><strong>🖍️ Surlignages (page)</strong></div>
+        <div class="hint">Clique sur <strong>✎</strong> pour renommer, change la couleur ou supprime avec <strong>×</strong>.</div>
+        <div id="highlightList"><span class="hint">Aucun surlignage</span></div>
+      </div>
     </aside>
   </div>
 
-  <div id="pageBadge" class="page-badge">Page 0 / 0</div>
   <div id="tooltip" class="tooltip"></div>
 
   <div id="nameModal" class="modal-backdrop">
@@ -470,7 +450,7 @@
     }
 
     let pdfBytes = null, pdfDoc = null, docKey = "", baseName = "document", pageNum = 1, scale = 1.25;
-    let activeTool = "highlight"; // "read" | "highlight" | "comment"
+    let activeTool = "read"; // "read" | "highlight" | "comment"
     let sigMode = false, pendingSig = null, compressLevel = "medium";
     let hasUnsavedChanges = false;
     let highlights = [], comments = [], customBookmarks = [], signatures = [];
@@ -479,7 +459,12 @@
     let insertedBytes = null, insertSourceBytes = null;
     let modalAction = null, commentModalAction = null, commentModalDelete = null;
     const mergeQueue = [];
-    let badgeTimer = null;
+
+    // État recherche multi-occurrences
+    let searchQuery = "";
+    let searchMatches = []; // [{ page, start, end }]
+    let currentMatchIdx = -1;
+    let pageSpanMap = []; // [{ span, start, end }]
 
     const DOC_BUTTON_IDS = [
       "prevPage","nextPage","pageInput","zoomOut","zoomSelect","zoomIn",
@@ -493,14 +478,29 @@
       max:    { label: "max",     quality: 0.38, scale: 0.7 }
     };
 
-    const showPageBadge = () => {
-      if (!pdfDoc) return;
-      const badge = $("pageBadge");
-      badge.textContent = `Page ${pageNum} / ${pdfDoc.numPages}`;
-      badge.classList.add("visible");
-      clearTimeout(badgeTimer);
-      badgeTimer = setTimeout(() => badge.classList.remove("visible"), 5000);
-    };
+    const clampScale = (v) => Math.min(3, Math.max(0.5, Math.round(v * 20) / 20));
+
+    function syncZoomSelect() {
+      const sel = $("zoomSelect");
+      const valStr = String(scale);
+      if (![...sel.options].some(o => o.value === valStr)) {
+        const opt = document.createElement("option");
+        opt.value = valStr;
+        opt.textContent = `${Math.round(scale * 100)}%`;
+        sel.appendChild(opt);
+      }
+      sel.value = valStr;
+    }
+
+    function formatFieldLabel(raw, idx, total) {
+      let s = (raw || "Champ").split(/[./]/).pop() || raw;
+      s = s.replace(/\[\d+\]/g, "").replace(/[_-]+/g, " ");
+      s = s.replace(/([a-zà-öø-ÿ])([A-Z])/g, "$1 $2");
+      s = s.replace(/\s+/g, " ").trim();
+      if (!s) s = raw || "Champ";
+      s = s.charAt(0).toUpperCase() + s.slice(1);
+      return total > 1 ? `${s} (${idx + 1})` : s;
+    }
 
     const saveLocal = () => {
       if (!docKey) return;
@@ -508,9 +508,7 @@
       localStorage.setItem(`selig_bm_${docKey}`, JSON.stringify(customBookmarks));
     };
 
-    const markDirty = () => {
-      hasUnsavedChanges = true;
-    };
+    const markDirty = () => { hasUnsavedChanges = true; };
 
     const setCursorMode = () => {
       const tl = $("textLayer");
@@ -529,26 +527,28 @@
       }
     };
 
+    function openRightDrawer() {
+      $("commentsDrawer").classList.add("open");
+      $("btnCommentsDrawer").classList.add("active");
+    }
+
+    function clearSearch() {
+      searchQuery = "";
+      searchMatches = [];
+      currentMatchIdx = -1;
+      $("searchLayer").innerHTML = "";
+      $("searchCount").textContent = "—";
+      $("btnSearchPrev").disabled = true;
+      $("btnSearchNext").disabled = true;
+    }
+
     function closeCurrentPdf() {
-      pdfBytes = null;
-      pdfDoc = null;
-      docKey = "";
-      baseName = "document";
-      pageNum = 1;
-      sigMode = false;
-      pendingSig = null;
-      hasUnsavedChanges = false;
-      highlights = [];
-      comments = [];
-      customBookmarks = [];
-      signatures = [];
-      fieldWidgets = [];
-      fieldValues = {};
-      focusedFieldKey = "";
-      selectedHlId = "";
-      editingHlId = "";
-      activeCommentId = "";
-      insertedBytes = null;
+      pdfBytes = null; pdfDoc = null; docKey = ""; baseName = "document"; pageNum = 1;
+      sigMode = false; pendingSig = null; hasUnsavedChanges = false;
+      highlights = []; comments = []; customBookmarks = []; signatures = [];
+      fieldWidgets = []; fieldValues = {}; focusedFieldKey = "";
+      selectedHlId = ""; editingHlId = ""; activeCommentId = ""; insertedBytes = null;
+      clearSearch();
 
       DOC_BUTTON_IDS.forEach(id => $(id).disabled = true);
       $("btnSig").disabled = true;
@@ -569,20 +569,14 @@
 
       $("pageWrap").style.display = "none";
       $("pageBar").classList.remove("visible");
-      $("hlToolbar").classList.remove("visible");
-      $("pageBadge").classList.remove("visible");
-      clearTimeout(badgeTimer);
       $("emptyState").style.display = "block";
       setStatus("PDF fermé");
     }
 
     $("btnClosePdf").onclick = () => {
       if (!pdfDoc) return;
-      if (hasUnsavedChanges) {
-        $("closeConfirmModal").classList.add("open");
-      } else {
-        closeCurrentPdf();
-      }
+      if (hasUnsavedChanges) $("closeConfirmModal").classList.add("open");
+      else closeCurrentPdf();
     };
     $("cancelCloseModal").onclick = () => $("closeConfirmModal").classList.remove("open");
     $("confirmCloseModal").onclick = () => {
@@ -590,20 +584,8 @@
       closeCurrentPdf();
     };
 
-    function syncHlToolbar() {
-      const hl = highlights.find(h => h.id === selectedHlId);
-      const tb = $("hlToolbar");
-      if (!hl) {
-        tb.classList.remove("visible");
-        $("btnDeleteHl").disabled = true;
-        return;
-      }
-      tb.classList.add("visible");
-      $("editHlColor").value = hl.color;
-      $("btnDeleteHl").disabled = false;
-    }
-
     function startInlineRename(hlId) {
+      openRightDrawer();
       editingHlId = hlId;
       renderHighlightList();
       const inp = document.querySelector(`input.inline-edit[data-hl-id="${hlId}"]`);
@@ -741,14 +723,12 @@
       if ((e.key === "Delete" || e.key === "Backspace") && selectedHlId) {
         highlights = highlights.filter(h => h.id !== selectedHlId);
         selectedHlId = "";
-        markDirty();
-        saveLocal();
-        renderAnnotations();
+        markDirty(); saveLocal(); renderAnnotations();
         return;
       }
       if (!pdfDoc) return;
-      if (e.key === "ArrowLeft" && pageNum > 1) { pageNum--; renderPage(); showPageBadge(); }
-      if (e.key === "ArrowRight" && pageNum < pdfDoc.numPages) { pageNum++; renderPage(); showPageBadge(); }
+      if (e.key === "ArrowLeft" && pageNum > 1) { pageNum--; renderPage(); }
+      if (e.key === "ArrowRight" && pageNum < pdfDoc.numPages) { pageNum++; renderPage(); }
     });
 
     document.querySelectorAll(".tab-btn").forEach(b => b.onclick = () => {
@@ -813,7 +793,9 @@
         pdfBytes = new Uint8Array(await file.arrayBuffer());
         docKey = `${baseName}_${pdfBytes.byteLength}`;
         pdfDoc = await pdfjsLib.getDocument({ data: pdfBytes.slice() }).promise;
-        pageNum = 1; signatures = []; fieldWidgets = []; fieldValues = {}; focusedFieldKey = ""; selectedHlId = ""; editingHlId = "";
+        pageNum = 1; signatures = []; fieldWidgets = []; fieldValues = {}; focusedFieldKey = "";
+        selectedHlId = ""; editingHlId = "";
+        clearSearch();
 
         if (!keepAnnotations) {
           const savedAnno = JSON.parse(localStorage.getItem(`selig_anno_${docKey}`) || "{}");
@@ -833,15 +815,15 @@
         await renderBookmarks();
         await inspectFormFields();
         await renderPage();
-        showPageBadge();
         setStatus(`Ouvert : ${file.name}`);
       } catch (e) { console.error(e); setStatus("Erreur ouverture PDF"); }
     }
 
     async function renderPage() {
+      if (!pdfDoc) return;
       pageNum = Math.min(Math.max(1, pageNum), pdfDoc.numPages);
       $("pageInput").value = pageNum;
-      $("zoomSelect").value = String(scale);
+      syncZoomSelect();
       const page = await pdfDoc.getPage(pageNum);
       const vp = page.getViewport({ scale });
 
@@ -850,12 +832,15 @@
       canvas.height = Math.round(vp.height);
       $("pageWrap").style.width = `${canvas.width}px`;
       $("pageWrap").style.height = `${canvas.height}px`;
+      $("pageWrap").style.transform = "";
       await page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
 
       const tl = $("textLayer");
       tl.innerHTML = "";
+      pageSpanMap = [];
       const textContent = await page.getTextContent();
       const styles = textContent.styles || {};
+      let cursor = 0;
 
       for (const item of textContent.items) {
         if (!("str" in item) || !item.str) continue;
@@ -881,12 +866,166 @@
               : `scaleX(${scaleX})`;
           }
         }
+
+        const start = cursor;
+        cursor += item.str.length;
+        pageSpanMap.push({ span, start, end: cursor });
+        cursor += 1; // espace séparateur virtuel cohérent avec join(" ")
       }
 
+      renderSearchHighlights();
       renderAnnotations();
       renderFormOverlay(vp);
       renderCommentList();
     }
+
+    function renderSearchHighlights() {
+      const layer = $("searchLayer");
+      layer.innerHTML = "";
+      if (!searchMatches.length) return;
+      const pageMatches = searchMatches
+        .map((m, idx) => ({ ...m, idx }))
+        .filter(m => m.page === pageNum);
+      if (!pageMatches.length) return;
+
+      const wrapRect = $("pageWrap").getBoundingClientRect();
+      if (!wrapRect.width || !wrapRect.height) return;
+
+      for (const m of pageMatches) {
+        const startEntry = pageSpanMap.find(s => m.start >= s.start && m.start < s.end)
+          || pageSpanMap.find(s => s.end > m.start);
+        const endEntry = pageSpanMap.find(s => m.end > s.start && m.end <= s.end)
+          || pageSpanMap[pageSpanMap.length - 1];
+        if (!startEntry || !endEntry) continue;
+
+        const startNode = startEntry.span.firstChild;
+        const endNode = endEntry.span.firstChild;
+        if (!startNode || !endNode) continue;
+
+        const startOffset = Math.max(0, Math.min(startNode.length, m.start - startEntry.start));
+        const endOffset = Math.max(0, Math.min(endNode.length, m.end - endEntry.start));
+
+        try {
+          const range = document.createRange();
+          range.setStart(startNode, startOffset);
+          range.setEnd(endNode, endOffset);
+          for (const r of range.getClientRects()) {
+            if (r.width < 2 || r.height < 2) continue;
+            const div = document.createElement("div");
+            div.className = "search-hit" + (m.idx === currentMatchIdx ? " current" : "");
+            div.style.left = `${r.left - wrapRect.left}px`;
+            div.style.top = `${r.top - wrapRect.top}px`;
+            div.style.width = `${r.width}px`;
+            div.style.height = `${r.height}px`;
+            layer.appendChild(div);
+          }
+        } catch {}
+      }
+    }
+
+    async function runSearch() {
+      const q = $("searchInput").value.trim().toLowerCase();
+      if (!pdfDoc) return;
+      if (!q) { clearSearch(); setStatus("Recherche vide"); return; }
+
+      searchQuery = q;
+      searchMatches = [];
+      currentMatchIdx = -1;
+
+      for (let p = 1; p <= pdfDoc.numPages; p++) {
+        const page = await pdfDoc.getPage(p);
+        const tc = await page.getTextContent();
+        const text = tc.items.filter(i => "str" in i && i.str).map(i => i.str).join(" ").toLowerCase();
+        let pos = 0;
+        while ((pos = text.indexOf(q, pos)) !== -1) {
+          searchMatches.push({ page: p, start: pos, end: pos + q.length });
+          pos += Math.max(1, q.length);
+        }
+      }
+
+      if (!searchMatches.length) {
+        $("searchLayer").innerHTML = "";
+        $("searchCount").textContent = "0/0";
+        $("btnSearchPrev").disabled = true;
+        $("btnSearchNext").disabled = true;
+        return setStatus("Aucune occurrence");
+      }
+
+      const firstOnOrAfter = searchMatches.findIndex(m => m.page >= pageNum);
+      currentMatchIdx = firstOnOrAfter !== -1 ? firstOnOrAfter : 0;
+      $("btnSearchPrev").disabled = searchMatches.length < 2;
+      $("btnSearchNext").disabled = searchMatches.length < 2;
+      await goToMatch(currentMatchIdx);
+    }
+
+    async function goToMatch(idx) {
+      if (!searchMatches.length) return;
+      currentMatchIdx = (idx + searchMatches.length) % searchMatches.length;
+      const m = searchMatches[currentMatchIdx];
+      $("searchCount").textContent = `${currentMatchIdx + 1}/${searchMatches.length}`;
+      if (m.page !== pageNum) {
+        pageNum = m.page;
+        await renderPage();
+      } else {
+        renderSearchHighlights();
+      }
+      setStatus(`Occurrence ${currentMatchIdx + 1}/${searchMatches.length} (p.${m.page})`);
+    }
+
+    $("btnSearch").onclick = runSearch;
+    $("searchInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (searchMatches.length && $("searchInput").value.trim().toLowerCase() === searchQuery) {
+          goToMatch(currentMatchIdx + (e.shiftKey ? -1 : 1));
+        } else {
+          runSearch();
+        }
+      }
+    });
+    $("btnSearchPrev").onclick = () => goToMatch(currentMatchIdx - 1);
+    $("btnSearchNext").onclick = () => goToMatch(currentMatchIdx + 1);
+
+    // Zoom pincer au trackpad (Ctrl + wheel) et écran tactile
+    let wheelZoomTimer = null;
+    $("dropZone").addEventListener("wheel", (e) => {
+      if (!pdfDoc || (!e.ctrlKey && !e.metaKey)) return;
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.08 : 0.92;
+      scale = clampScale(scale * factor);
+      syncZoomSelect();
+      clearTimeout(wheelZoomTimer);
+      wheelZoomTimer = setTimeout(() => renderPage(), 90);
+    }, { passive: false });
+
+    let pinchStartDist = 0, pinchStartScale = 1.25, pinchRatio = 1;
+    const touchDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+
+    $("dropZone").addEventListener("touchstart", (e) => {
+      if (!pdfDoc || e.touches.length !== 2) return;
+      pinchStartDist = touchDist(e.touches[0], e.touches[1]);
+      pinchStartScale = scale;
+      pinchRatio = 1;
+    }, { passive: true });
+
+    $("dropZone").addEventListener("touchmove", (e) => {
+      if (!pdfDoc || e.touches.length !== 2 || !pinchStartDist) return;
+      e.preventDefault();
+      pinchRatio = touchDist(e.touches[0], e.touches[1]) / pinchStartDist;
+      const targetScale = clampScale(pinchStartScale * pinchRatio);
+      $("pageWrap").style.transform = `scale(${targetScale / scale})`;
+    }, { passive: false });
+
+    $("dropZone").addEventListener("touchend", () => {
+      if (!pdfDoc || !pinchStartDist) return;
+      const newScale = clampScale(pinchStartScale * pinchRatio);
+      pinchStartDist = 0;
+      $("pageWrap").style.transform = "";
+      if (newScale !== scale) {
+        scale = newScale;
+        renderPage();
+      }
+    });
 
     function renderFormOverlay(vp) {
       const layer = $("formLayer");
@@ -970,6 +1109,7 @@
           div.onclick = (e) => {
             e.stopPropagation();
             selectedHlId = hl.id;
+            openRightDrawer();
             renderAnnotations();
           };
           layer.appendChild(div);
@@ -999,7 +1139,6 @@
         layer.appendChild(div);
       }
       renderHighlightList();
-      syncHlToolbar();
     }
 
     function editComment(id) {
@@ -1010,14 +1149,12 @@
         c.text,
         (nextText) => {
           c.text = nextText;
-          markDirty();
-          saveLocal(); renderAnnotations(); renderCommentList();
+          markDirty(); saveLocal(); renderAnnotations(); renderCommentList();
         },
         () => {
           comments = comments.filter(x => x.id !== id);
           if (activeCommentId === id) activeCommentId = "";
-          markDirty();
-          saveLocal(); renderAnnotations(); renderCommentList();
+          markDirty(); saveLocal(); renderAnnotations(); renderCommentList();
         }
       );
     }
@@ -1036,7 +1173,7 @@
         span.textContent = `p.${c.page} — ${c.text}`;
         span.onclick = async () => {
           activeCommentId = c.id;
-          if (c.page !== pageNum) { pageNum = c.page; await renderPage(); showPageBadge(); }
+          if (c.page !== pageNum) { pageNum = c.page; await renderPage(); }
           else renderAnnotations();
           renderCommentList();
         };
@@ -1065,8 +1202,8 @@
         highlights.push({ id, page: pageNum, color: $("color").value, label, rects });
         selectedHlId = id;
         sel.removeAllRanges();
-        markDirty();
-        saveLocal();
+        markDirty(); saveLocal();
+        openRightDrawer();
         renderAnnotations();
       } else if (activeTool === "comment") {
         const savedRects = rects.map(r => ({ ...r }));
@@ -1079,10 +1216,8 @@
             const id = crypto.randomUUID();
             comments.push({ id, page: savedPage, text, rects: savedRects });
             activeCommentId = id;
-            $("commentsDrawer").classList.add("open");
-            $("btnCommentsDrawer").classList.add("active");
-            markDirty();
-            saveLocal();
+            openRightDrawer();
+            markDirty(); saveLocal();
             renderAnnotations();
             renderCommentList();
           }
@@ -1090,66 +1225,36 @@
       }
     });
 
-    $("editHlColor").onchange = (e) => {
-      const hl = highlights.find(h => h.id === selectedHlId);
-      if (!hl) return;
-      hl.color = e.target.value;
-      markDirty();
-      saveLocal();
-      renderAnnotations();
-    };
-    $("btnRenameHl").onclick = () => { if (selectedHlId) startInlineRename(selectedHlId); };
-    $("btnDeleteHl").onclick = () => {
-      if (!selectedHlId) return;
-      highlights = highlights.filter(h => h.id !== selectedHlId);
-      selectedHlId = "";
-      markDirty();
-      saveLocal(); renderAnnotations();
-    };
-
     $("btnModeRead").onclick = () => {
       sigMode = false; $("btnSig").classList.remove("active");
       activeTool = "read";
       setCursorMode();
-      setStatus("Mode lecture — clique sur un surlignage ou une case");
+      setStatus("Mode lecture");
     };
     $("btnHighlight").onclick = () => {
       sigMode = false; $("btnSig").classList.remove("active");
       activeTool = "highlight";
+      openRightDrawer();
       setCursorMode();
       setStatus("Mode surlignage — sélectionne du texte");
     };
     $("btnCommentMode").onclick = () => {
       sigMode = false; $("btnSig").classList.remove("active");
       activeTool = "comment";
-      $("commentsDrawer").classList.add("open");
-      $("btnCommentsDrawer").classList.add("active");
+      openRightDrawer();
       setCursorMode();
       setStatus("Mode commentaire — sélectionne du texte");
     };
 
-    $("zoomOut").onclick = () => { scale = Math.max(0.5, +(scale - 0.25).toFixed(2)); renderPage(); };
-    $("zoomIn").onclick = () => { scale = Math.min(2.5, +(scale + 0.25).toFixed(2)); renderPage(); };
-    $("zoomSelect").onchange = (e) => { scale = Number(e.target.value); renderPage(); };
+    $("zoomOut").onclick = () => { scale = clampScale(scale - 0.25); renderPage(); };
+    $("zoomIn").onclick = () => { scale = clampScale(scale + 0.25); renderPage(); };
+    $("zoomSelect").onchange = (e) => { scale = clampScale(Number(e.target.value)); renderPage(); };
 
     $("pdfInput").onchange = (e) => { loadFile(e.target.files?.[0]); e.target.value = ""; };
-    $("prevPage").onclick = () => { pageNum--; renderPage(); showPageBadge(); };
-    $("nextPage").onclick = () => { pageNum++; renderPage(); showPageBadge(); };
-    $("pageInput").onchange = (e) => { pageNum = Number(e.target.value) || 1; renderPage(); showPageBadge(); };
+    $("prevPage").onclick = () => { pageNum--; renderPage(); };
+    $("nextPage").onclick = () => { pageNum++; renderPage(); };
+    $("pageInput").onchange = (e) => { pageNum = Number(e.target.value) || 1; renderPage(); };
     $("btnPrint").onclick = () => window.print();
-
-    $("btnSearch").onclick = async () => {
-      const q = $("searchInput").value.trim().toLowerCase();
-      if (!pdfDoc || !q) return;
-      for (let p = pageNum; p <= pdfDoc.numPages; p++) {
-        const page = await pdfDoc.getPage(p);
-        const tc = await page.getTextContent();
-        if (tc.items.map(i => i.str).join(" ").toLowerCase().includes(q)) {
-          pageNum = p; await renderPage(); showPageBadge(); return setStatus(`Trouvé page ${p}`);
-        }
-      }
-      setStatus("Aucune occurrence");
-    };
 
     $("sigInput").onchange = async (e) => {
       const f = e.target.files?.[0]; if (!f) return;
@@ -1158,7 +1263,6 @@
     };
     $("btnSig").onclick = () => { sigMode = !sigMode; $("btnSig").classList.toggle("active", sigMode); setCursorMode(); };
     $("pageWrap").onclick = (e) => {
-      showPageBadge();
       if (!sigMode || !pendingSig || !pdfDoc) return;
       const r = $("pageWrap").getBoundingClientRect();
       signatures.push({ page: pageNum, x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, w: 0.22, ...pendingSig });
@@ -1192,13 +1296,15 @@
             const key = `${name}#${idx}`;
             const pRef = w.P?.()?.toString();
             const pNum = pageRefs.get(pRef) || 1;
+            const friendlyLabel = formatFieldLabel(name, idx, widgets.length);
             fieldWidgets.push({ key, name, kind: isCheck ? "checkbox" : "text", page: pNum, rect: [rect.x, rect.y, rect.x + rect.width, rect.y + rect.height] });
             fieldValues[key] = isCheck ? f.isChecked() : (f.getText?.() || "");
 
             const row = document.createElement("div"); row.className = "form-row"; row.dataset.fieldKey = key;
+            row.title = name;
             const focusWidget = async () => {
               focusedFieldKey = key;
-              if (pNum !== pageNum) { pageNum = pNum; await renderPage(); showPageBadge(); }
+              if (pNum !== pageNum) { pageNum = pNum; await renderPage(); }
               else renderPage();
               syncSidebarFieldFocus();
             };
@@ -1209,13 +1315,15 @@
               cb.type = "checkbox"; cb.checked = !!fieldValues[key]; cb.dataset.fieldKey = key;
               cb.onfocus = focusWidget;
               cb.onchange = async () => { fieldValues[key] = cb.checked; markDirty(); await focusWidget(); };
-              lbl.append(cb, " ", widgets.length > 1 ? `${name} (${idx + 1})` : name);
+              lbl.append(cb, " ", friendlyLabel);
               row.appendChild(lbl);
             } else {
+              const span = document.createElement("span");
+              span.textContent = friendlyLabel;
               const inp = document.createElement("input"); inp.type = "text"; inp.value = fieldValues[key]; inp.dataset.fieldKey = key;
               inp.onfocus = focusWidget;
               inp.oninput = async () => { fieldValues[key] = inp.value; markDirty(); await focusWidget(); };
-              row.append(widgets.length > 1 ? `${name} (${idx + 1})` : name, inp);
+              row.append(span, inp);
             }
             box.appendChild(row);
           });
@@ -1229,14 +1337,14 @@
       if (outline?.length) {
         for (const it of outline) {
           const div = document.createElement("div"); div.className = "item bookmark"; div.textContent = `PDF : ${it.title}`;
-          div.onclick = async () => { const dest = typeof it.dest === "string" ? await pdfDoc.getDestination(it.dest) : it.dest; if (dest) { pageNum = (await pdfDoc.getPageIndex(dest[0])) + 1; renderPage(); showPageBadge(); } };
+          div.onclick = async () => { const dest = typeof it.dest === "string" ? await pdfDoc.getDestination(it.dest) : it.dest; if (dest) { pageNum = (await pdfDoc.getPageIndex(dest[0])) + 1; renderPage(); } };
           box.appendChild(div);
         }
       }
       customBookmarks.forEach((b, i) => {
         const div = document.createElement("div"); div.className = "item";
         const go = document.createElement("span"); go.className = "bookmark"; go.textContent = `★ ${b.label} (p.${b.page})`;
-        go.onclick = () => { pageNum = b.page; renderPage(); showPageBadge(); };
+        go.onclick = () => { pageNum = b.page; renderPage(); };
         const del = document.createElement("button"); del.textContent = "×";
         del.onclick = () => { customBookmarks.splice(i, 1); markDirty(); saveLocal(); renderBookmarks(); };
         div.append(go, del); box.appendChild(div);
@@ -1246,9 +1354,7 @@
     $("btnAddBm").onclick = () => {
       openNameModal("Nom du signet", `Page ${pageNum}`, (label) => {
         customBookmarks.push({ page: pageNum, label });
-        markDirty();
-        saveLocal();
-        renderBookmarks();
+        markDirty(); saveLocal(); renderBookmarks();
       });
     };
 
@@ -1297,10 +1403,7 @@
       if (!insertedBytes) return;
       openNameModal("Nom du PDF avec pages insérées", `${baseName}_insere`, async (name) => {
         const saved = await saveBytesWithPicker(insertedBytes, name);
-        if (saved) {
-          hasUnsavedChanges = false;
-          setStatus(`Enregistré : ${saved}`);
-        }
+        if (saved) { hasUnsavedChanges = false; setStatus(`Enregistré : ${saved}`); }
       });
     };
 
@@ -1368,10 +1471,7 @@
       }
       openNameModal("Enregistrer le PDF", `${baseName}_rempli_signe`, async (name) => {
         const saved = await saveBytesWithPicker(await doc.save(), name);
-        if (saved) {
-          hasUnsavedChanges = false;
-          setStatus(`Enregistré : ${saved}`);
-        }
+        if (saved) { hasUnsavedChanges = false; setStatus(`Enregistré : ${saved}`); }
       });
     };
 
