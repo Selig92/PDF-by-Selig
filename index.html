@@ -338,7 +338,7 @@
 
     <div class="group">
       <label class="file-label primary">
-        Ouvrir PDF <input id="pdfInput" type="file" accept="application/pdf" hidden />
+        Ouvrir PDF <input id="pdfInput" type="file" accept=".pdf,application/pdf" hidden />
       </label>
     </div>
 
@@ -436,7 +436,7 @@
         <section class="card">
           <strong>Fusion ordonnée</strong>
           <label class="file-label subtle" style="justify-content:center;">
-            + Ajouter PDFs <input id="mergeInput" type="file" accept="application/pdf" multiple hidden />
+            + Ajouter PDFs <input id="mergeInput" type="file" accept=".pdf,application/pdf" multiple hidden />
           </label>
           <div id="mergeList"></div>
           <button id="btnMerge" disabled>Fusionner → Télécharger</button>
@@ -481,7 +481,6 @@
     const bmKey = () => `pdf_by_selig_bm_${baseName}`;
     const formatKb = (bytes) => `${Math.round(bytes / 1024)} Ko`;
 
-    // Tiroir & onglets
     const toggleDrawer = (force) => {
       const drawer = $("drawer");
       const open = typeof force === "boolean" ? force : drawer.classList.contains("collapsed");
@@ -502,7 +501,6 @@
       };
     });
 
-    // Niveaux de compression
     document.querySelectorAll(".preset-btn").forEach(btn => {
       btn.onclick = () => {
         document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("selected"));
@@ -513,26 +511,42 @@
     });
 
     async function loadFile(file) {
-      if (!file || file.type !== "application/pdf") return;
-      baseName = file.name.replace(/\.pdf$/i, "");
-      pdfBytes = new Uint8Array(await file.arrayBuffer());
-      pdfDoc = await pdfjsLib.getDocument({ data: pdfBytes.slice() }).promise;
+      if (!file) return;
+      const isPdf =
+        file.type === "application/pdf" ||
+        file.type === "application/octet-stream" ||
+        file.type === "" ||
+        /\.pdf$/i.test(file.name || "");
+      if (!isPdf) {
+        setStatus("Fichier non reconnu comme PDF");
+        return;
+      }
 
-      notes.length = 0; highlights.length = 0; signatures.length = 0; formValues = {};
-      pageNum = 1;
-      customBookmarks = JSON.parse(localStorage.getItem(bmKey()) || "[]");
+      try {
+        setStatus(`Chargement : ${file.name}...`);
+        baseName = (file.name || "document").replace(/\.pdf$/i, "");
+        pdfBytes = new Uint8Array(await file.arrayBuffer());
+        pdfDoc = await pdfjsLib.getDocument({ data: pdfBytes.slice() }).promise;
 
-      ["prevPage","nextPage","pageInput","btnSearch","btnHighlightMode","btnAddBm","btnExtract","btnCompress","btnClearPageHl","btnImg","btnExport","btnPrint","btnUndo"].forEach(id => $(id).disabled = false);
-      $("btnHighlightMode").classList.toggle("active", highlightMode);
-      $("pageCount").textContent = pdfDoc.numPages;
-      $("compressInfo").textContent = `Taille source : ${formatKb(pdfBytes.byteLength)}`;
-      $("emptyState").style.display = "none";
-      wrap.style.display = "block";
+        notes.length = 0; highlights.length = 0; signatures.length = 0; formValues = {};
+        pageNum = 1;
+        customBookmarks = JSON.parse(localStorage.getItem(bmKey()) || "[]");
 
-      await renderBookmarks();
-      await inspectFormFields();
-      await renderPage();
-      setStatus(`Ouvert : ${file.name}`);
+        ["prevPage","nextPage","pageInput","btnSearch","btnHighlightMode","btnAddBm","btnExtract","btnCompress","btnClearPageHl","btnImg","btnExport","btnPrint","btnUndo"].forEach(id => $(id).disabled = false);
+        $("btnHighlightMode").classList.toggle("active", highlightMode);
+        $("pageCount").textContent = pdfDoc.numPages;
+        $("compressInfo").textContent = `Taille source : ${formatKb(pdfBytes.byteLength)}`;
+        $("emptyState").style.display = "none";
+        wrap.style.display = "block";
+
+        await renderBookmarks();
+        await inspectFormFields();
+        await renderPage();
+        setStatus(`Ouvert : ${file.name}`);
+      } catch (err) {
+        console.error(err);
+        setStatus("Erreur lors de l'ouverture du PDF");
+      }
     }
 
     async function inspectFormFields() {
@@ -700,7 +714,7 @@
       $("btnHighlightMode").classList.toggle("active", highlightMode);
     };
 
-    $("pdfInput").onchange = (e) => loadFile(e.target.files?.[0]);
+    $("pdfInput").onchange = (e) => { loadFile(e.target.files?.[0]); e.target.value = ""; };
     $("prevPage").onclick = () => { pageNum--; renderPage(); };
     $("nextPage").onclick = () => { pageNum++; renderPage(); };
     $("pageInput").onchange = (e) => { pageNum = Number(e.target.value) || 1; renderPage(); };
@@ -868,6 +882,7 @@
     $("mergeInput").onchange = (e) => {
       for (const f of (e.target.files || [])) mergeQueue.push(f);
       renderMerge();
+      e.target.value = "";
     };
     function renderMerge() {
       const box = $("mergeList"); box.innerHTML = "";
