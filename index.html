@@ -1,2 +1,462 @@
-CLIENT_ID = "145538437128-9u2p91ttv79hp1bekc8li0jiavan8hju.apps.googleusercontent.com"
-API_KEY = "AIzaSyCk0AFb7reM1NeLeMxBT-Ax_wzyie3L6tQ"
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Éditeur PDF Drive (MVP v2)</title>
+  <style>
+    :root { --bg: #0f172a; --panel: #1e293b; --text: #f8fafc; --accent: #38bdf8; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; height: 100vh; }
+    header { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 10px 14px; background: var(--panel); border-bottom: 1px solid #334155; }
+    button, input, select { background: #0f172a; color: var(--text); border: 1px solid #475569; border-radius: 6px; padding: 6px 9px; font-size: 13px; }
+    button { cursor: pointer; }
+    button.primary { background: var(--accent); color: #0f172a; border: none; font-weight: 600; }
+    button.active { outline: 2px solid #f59e0b; }
+    .workspace { display: flex; flex: 1; min-height: 0; }
+    aside { width: 290px; background: var(--panel); border-right: 1px solid #334155; padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+    .bookmark { padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+    .bookmark:hover { background: #334155; }
+    .merge-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; background: #0f172a; padding: 6px 8px; border-radius: 6px; font-size: 12px; }
+    .merge-actions { display: flex; gap: 4px; }
+    main { flex: 1; overflow: auto; display: flex; justify-content: center; padding: 20px; position: relative; }
+    .page-wrap { position: relative; box-shadow: 0 10px 30px rgba(0,0,0,.45); background: #fff; }
+    .note-pin { position: absolute; width: 18px; height: 18px; border-radius: 50%; background: #f59e0b; border: 2px solid #fff; cursor: pointer; transform: translate(-50%, -50%); }
+    .sig-marker { position: absolute; border: 2px dashed #0284c7; background: rgba(2, 132, 199, 0.12); pointer-events: none; transform: translate(-50%, -50%); font-size: 11px; color: #0f172a; padding: 2px 6px; font-weight: 600; }
+    .tooltip { position: fixed; pointer-events: none; background: #020617; color: #f8fafc; border: 1px solid #64748b; padding: 6px 10px; border-radius: 6px; font-size: 12px; max-width: 260px; display: none; z-index: 50; }
+    @media (max-width: 768px) { aside { display: none; } }
+    @media print { header, aside, .tooltip { display: none !important; } main { padding: 0; overflow: visible; } }
+  </style>
+</head>
+<body>
+  <header>
+    <button id="btnAuth" class="primary">Connexion Drive</button>
+    <button id="btnPick" disabled>Ouvrir PDF</button>
+    <button id="btnSave" disabled>Enregistrer (révision)</button>
+    <label>Page <input id="pageInput" type="number" min="1" value="1" style="width:64px" /> / <span id="pageCount">0</span></label>
+    <input id="searchInput" type="search" placeholder="Rechercher..." />
+    <button id="btnSearch">Chercher</button>
+    <select id="colorSelect">
+      <option value="rgba(250, 204, 21, 0.35)">Jaune</option>
+      <option value="rgba(74, 222, 128, 0.35)">Vert</option>
+      <option value="rgba(244, 114, 182, 0.35)">Rose</option>
+    </select>
+    <label title="Signature PNG/JPEG">Signature <input id="sigInput" type="file" accept="image/png,image/jpeg" /></label>
+    <button id="btnSigMode" disabled>Poser signature</button>
+    <input id="extractRange" type="text" placeholder="Ex: 1-2, 4" style="width:95px" />
+    <button id="btnExtract" disabled>Extraire → Drive</button>
+    <button id="btnPrint">Imprimer</button>
+    <span id="status" style="margin-left:auto;font-size:12px;color:#94a3b8">Prêt</span>
+  </header>
+
+  <div class="workspace">
+    <aside>
+      <section>
+        <strong>Signets</strong>
+        <div id="bookmarks"></div>
+      </section>
+      <section>
+        <strong>Fusion ordonnée (Drive)</strong>
+        <div style="display:flex;gap:6px;margin:8px 0;">
+          <button id="btnPickMerge" disabled>Ajouter PDF</button>
+          <button id="btnMergeSave" disabled>Fusionner → Nouveau</button>
+        </div>
+        <div id="mergeList" style="display:flex;flex-direction:column;gap:6px;"></div>
+      </section>
+    </aside>
+    <main id="viewerArea">
+      <div class="page-wrap" id="pageWrap">
+        <canvas id="pdfCanvas"></canvas>
+        <canvas id="annotCanvas" style="position:absolute;inset:0;touch-action:none;"></canvas>
+      </div>
+    </main>
+  </div>
+  <div id="tooltip" class="tooltip"></div>
+
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://apis.google.com/js/api.js" async defer></script>
+  <script type="module">
+    import * as pdfjsLib from "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.min.mjs";
+    import { PDFDocument } from "https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm";
+
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.worker.min.mjs";
+
+    const CLIENT_ID = "145538437128-9u2p91ttv79hp1bekc8li0jiavan8hju.apps.googleusercontent.com";
+    const API_KEY = "AIzaSyCk0AFb7reM1NeLeMxBT-Ax_wzyie3L6tQ";
+    const SCOPES = "https://www.googleapis.com/auth/drive.file";
+
+    let accessToken = null;
+    let currentFileId = null;
+    let currentFileName = "document.pdf";
+    let currentBytes = null;
+    let pdfDoc = null;
+    let currentPage = 1;
+    let currentScale = 1.25;
+
+    const notes = [];
+    const highlights = [];
+    const signatures = [];
+    let signatureMode = false;
+    let pendingSignature = null;
+
+    const mergeQueue = [];
+
+    const statusEl = document.getElementById("status");
+    const tooltipEl = document.getElementById("tooltip");
+    const pdfCanvas = document.getElementById("pdfCanvas");
+    const annotCanvas = document.getElementById("annotCanvas");
+    const pageWrap = document.getElementById("pageWrap");
+    const setStatus = (msg) => { statusEl.textContent = msg; };
+
+    document.getElementById("btnAuth").addEventListener("click", () => {
+      const tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: CLIENT_ID,
+        scope: SCOPES,
+        callback: (resp) => {
+          if (resp.error) return setStatus("Erreur auth");
+          accessToken = resp.access_token;
+          ["btnPick", "btnPickMerge"].forEach(id => (document.getElementById(id).disabled = false));
+          setStatus("Connecté à Drive");
+        }
+      });
+      tokenClient.requestAccessToken({ prompt: "" });
+    });
+
+    function openPicker(multiSelect, onPicked) {
+      gapi.load("picker", () => {
+        const view = new google.picker.DocsView(google.picker.ViewId.DOCS)
+          .setMimeTypes("application/pdf")
+          .setIncludeFolders(true);
+        const builder = new google.picker.PickerBuilder()
+          .addView(view)
+          .setOAuthToken(accessToken)
+          .setDeveloperKey(API_KEY)
+          .setCallback((data) => {
+            if (data.action === google.picker.Action.PICKED) onPicked(data.docs);
+          });
+        if (multiSelect) builder.enableFeature(google.picker.Feature.MULTI_SELECT_ENABLED);
+        builder.build().setVisible(true);
+      });
+    }
+
+    document.getElementById("btnPick").addEventListener("click", () => {
+      openPicker(false, async (docs) => {
+        await loadFromDrive(docs[0].id, docs[0].name);
+      });
+    });
+
+    async function fetchDriveBytes(fileId) {
+      const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+        headers: { Authorization: `Bearer ${accessToken}` }
+      });
+      if (!res.ok) throw new Error("Lecture Drive impossible");
+      return new Uint8Array(await res.arrayBuffer());
+    }
+
+    async function loadFromDrive(fileId, name) {
+      setStatus(`Chargement ${name}...`);
+      currentFileId = fileId;
+      currentFileName = name;
+      currentBytes = await fetchDriveBytes(fileId);
+      pdfDoc = await pdfjsLib.getDocument({ data: currentBytes.slice() }).promise;
+      document.getElementById("pageCount").textContent = pdfDoc.numPages;
+      ["btnSave", "btnExtract"].forEach(id => (document.getElementById(id).disabled = false));
+      await renderBookmarks();
+      await renderPage(1);
+      setStatus(`Ouvert : ${name}`);
+    }
+
+    async function renderBookmarks() {
+      const box = document.getElementById("bookmarks");
+      box.innerHTML = "";
+      const outline = await pdfDoc.getOutline();
+      if (!outline?.length) return (box.innerHTML = "<p style='color:#94a3b8;font-size:12px'>Aucun signet PDF</p>");
+      for (const item of outline) {
+        const div = document.createElement("div");
+        div.className = "bookmark";
+        div.textContent = item.title;
+        div.onclick = async () => {
+          const dest = typeof item.dest === "string" ? await pdfDoc.getDestination(item.dest) : item.dest;
+          if (dest) renderPage((await pdfDoc.getPageIndex(dest[0])) + 1);
+        };
+        box.appendChild(div);
+      }
+    }
+
+    async function renderPage(num) {
+      currentPage = Math.min(Math.max(1, num), pdfDoc.numPages);
+      document.getElementById("pageInput").value = currentPage;
+      const page = await pdfDoc.getPage(currentPage);
+      const viewport = page.getViewport({ scale: currentScale });
+
+      pdfCanvas.width = annotCanvas.width = viewport.width;
+      pdfCanvas.height = annotCanvas.height = viewport.height;
+      pageWrap.style.width = `${viewport.width}px`;
+      pageWrap.style.height = `${viewport.height}px`;
+
+      await page.render({ canvasContext: pdfCanvas.getContext("2d"), viewport }).promise;
+      redrawOverlays();
+    }
+
+    function redrawOverlays() {
+      const ctx = annotCanvas.getContext("2d");
+      ctx.clearRect(0, 0, annotCanvas.width, annotCanvas.height);
+
+      for (const h of highlights.filter(x => x.page === currentPage)) {
+        ctx.fillStyle = h.color;
+        ctx.fillRect(
+          h.xRatio * annotCanvas.width,
+          h.yRatio * annotCanvas.height,
+          h.wRatio * annotCanvas.width,
+          h.hRatio * annotCanvas.height
+        );
+      }
+
+      document.querySelectorAll(".note-pin, .sig-marker").forEach(el => el.remove());
+
+      for (const s of signatures.filter(x => x.page === currentPage)) {
+        const marker = document.createElement("div");
+        marker.className = "sig-marker";
+        marker.textContent = "Signature";
+        marker.style.left = `${s.xRatio * annotCanvas.width}px`;
+        marker.style.top = `${s.yRatio * annotCanvas.height}px`;
+        pageWrap.appendChild(marker);
+      }
+
+      for (const n of notes.filter(x => x.page === currentPage)) {
+        const pin = document.createElement("div");
+        pin.className = "note-pin";
+        pin.style.left = `${n.xRatio * annotCanvas.width}px`;
+        pin.style.top = `${n.yRatio * annotCanvas.height}px`;
+        const showNote = (e) => {
+          tooltipEl.textContent = n.text;
+          tooltipEl.style.left = `${(e.clientX || 20) + 12}px`;
+          tooltipEl.style.top = `${(e.clientY || 20) + 12}px`;
+          tooltipEl.style.display = "block";
+        };
+        pin.addEventListener("mouseenter", showNote);
+        pin.addEventListener("mousemove", showNote);
+        pin.addEventListener("mouseleave", () => (tooltipEl.style.display = "none"));
+        pin.addEventListener("click", (e) => { e.stopPropagation(); showNote(e); });
+        pageWrap.appendChild(pin);
+      }
+    }
+
+    document.getElementById("sigInput").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      pendingSignature = { mime: file.type, bytes: new Uint8Array(await file.arrayBuffer()) };
+      document.getElementById("btnSigMode").disabled = false;
+      setStatus("Signature prête : clique sur 'Poser signature'");
+    });
+
+    document.getElementById("btnSigMode").addEventListener("click", (e) => {
+      signatureMode = !signatureMode;
+      e.currentTarget.classList.toggle("active", signatureMode);
+      setStatus(signatureMode ? "Clique sur la page pour placer la signature" : "Mode signature désactivé");
+    });
+
+    let dragStart = null;
+    annotCanvas.addEventListener("pointerdown", (e) => {
+      if (!pdfDoc) return;
+      const rect = annotCanvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+
+      if (signatureMode && pendingSignature) {
+        signatures.push({
+          page: currentPage,
+          xRatio: x / rect.width,
+          yRatio: y / rect.height,
+          widthRatio: 0.22,
+          bytes: pendingSignature.bytes,
+          mime: pendingSignature.mime
+        });
+        signatureMode = false;
+        document.getElementById("btnSigMode").classList.remove("active");
+        redrawOverlays();
+        setStatus("Signature placée (sera gravée à l'enregistrement)");
+        return;
+      }
+      dragStart = { x, y };
+    });
+
+    annotCanvas.addEventListener("pointerup", (e) => {
+      if (!dragStart || !pdfDoc) return;
+      const rect = annotCanvas.getBoundingClientRect();
+      const end = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      const dx = end.x - dragStart.x;
+      const dy = end.y - dragStart.y;
+
+      if (Math.hypot(dx, dy) < 8) {
+        const text = prompt("Commentaire (info-bulle) :");
+        if (text) notes.push({ page: currentPage, xRatio: dragStart.x / rect.width, yRatio: dragStart.y / rect.height, text });
+      } else {
+        highlights.push({
+          page: currentPage,
+          xRatio: Math.min(dragStart.x, end.x) / rect.width,
+          yRatio: Math.min(dragStart.y, end.y) / rect.height,
+          wRatio: Math.abs(dx) / rect.width,
+          hRatio: Math.abs(dy) / rect.height,
+          color: document.getElementById("colorSelect").value
+        });
+      }
+      dragStart = null;
+      redrawOverlays();
+    });
+
+    async function applySignaturesToPdf(bytes) {
+      const pdfLibDoc = await PDFDocument.load(bytes);
+      for (const s of signatures) {
+        const page = pdfLibDoc.getPage(s.page - 1);
+        const { width, height } = page.getSize();
+        const img = s.mime === "image/png"
+          ? await pdfLibDoc.embedPng(s.bytes)
+          : await pdfLibDoc.embedJpg(s.bytes);
+        const drawW = width * s.widthRatio;
+        const drawH = (img.height / img.width) * drawW;
+        const x = s.xRatio * width - drawW / 2;
+        const y = height - (s.yRatio * height) - drawH / 2;
+        page.drawImage(img, { x, y, width: drawW, height: drawH });
+      }
+      return pdfLibDoc.save();
+    }
+
+    document.getElementById("btnSave").addEventListener("click", async () => {
+      if (!currentBytes || !currentFileId) return;
+      setStatus("Enregistrement dans Drive...");
+      const updatedBytes = await applySignaturesToPdf(currentBytes);
+      const res = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${currentFileId}?uploadType=media`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/pdf" },
+        body: updatedBytes
+      });
+      if (res.ok) {
+        currentBytes = updatedBytes;
+        signatures.length = 0;
+        redrawOverlays();
+        setStatus("Mis à jour sur Drive (nouvelle révision)");
+      } else {
+        setStatus("Erreur lors de la mise à jour Drive");
+      }
+    });
+
+    async function createDrivePdf(name, pdfBytes) {
+      const boundary = "-------314159265358979323846";
+      const metadata = JSON.stringify({ name, mimeType: "application/pdf" });
+      const body = new Blob([
+        `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n`,
+        `--${boundary}\r\nContent-Type: application/pdf\r\n\r\n`,
+        pdfBytes,
+        `\r\n--${boundary}--`
+      ]);
+      const res = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": `multipart/related; boundary=${boundary}` },
+        body
+      });
+      if (!res.ok) throw new Error("Création Drive échouée");
+      return res.json();
+    }
+
+    function parsePageRange(input, maxPages) {
+      const set = new Set();
+      for (const part of input.split(",").map(s => s.trim()).filter(Boolean)) {
+        if (part.includes("-")) {
+          const [a, b] = part.split("-").map(Number);
+          for (let i = Math.max(1, a); i <= Math.min(maxPages, b); i++) set.add(i - 1);
+        } else {
+          const n = Number(part);
+          if (n >= 1 && n <= maxPages) set.add(n - 1);
+        }
+      }
+      return [...set].sort((a, b) => a - b);
+    }
+
+    document.getElementById("btnExtract").addEventListener("click", async () => {
+      if (!currentBytes) return;
+      const rangeStr = document.getElementById("extractRange").value.trim();
+      const srcDoc = await PDFDocument.load(currentBytes);
+      const indices = parsePageRange(rangeStr, srcDoc.getPageCount());
+      if (!indices.length) return setStatus("Plage de pages invalide");
+
+      setStatus("Extraction en cours...");
+      const outDoc = await PDFDocument.create();
+      const copied = await outDoc.copyPages(srcDoc, indices);
+      copied.forEach(p => outDoc.addPage(p));
+      const outBytes = await outDoc.save();
+      const base = currentFileName.replace(/\.pdf$/i, "");
+      const created = await createDrivePdf(`${base}_extrait.pdf`, outBytes);
+      setStatus(`Extrait enregistré : ${created.name}`);
+    });
+
+    document.getElementById("btnPickMerge").addEventListener("click", () => {
+      openPicker(true, (docs) => {
+        for (const d of docs) mergeQueue.push({ id: d.id, name: d.name });
+        renderMergeQueue();
+      });
+    });
+
+    function renderMergeQueue() {
+      const box = document.getElementById("mergeList");
+      box.innerHTML = "";
+      mergeQueue.forEach((item, idx) => {
+        const row = document.createElement("div");
+        row.className = "merge-item";
+        row.innerHTML = `<span>${idx + 1}. ${item.name}</span>`;
+        const actions = document.createElement("div");
+        actions.className = "merge-actions";
+
+        const up = document.createElement("button");
+        up.textContent = "↑";
+        up.disabled = idx === 0;
+        up.onclick = () => { [mergeQueue[idx - 1], mergeQueue[idx]] = [mergeQueue[idx], mergeQueue[idx - 1]]; renderMergeQueue(); };
+
+        const down = document.createElement("button");
+        down.textContent = "↓";
+        down.disabled = idx === mergeQueue.length - 1;
+        down.onclick = () => { [mergeQueue[idx + 1], mergeQueue[idx]] = [mergeQueue[idx], mergeQueue[idx + 1]]; renderMergeQueue(); };
+
+        const del = document.createElement("button");
+        del.textContent = "×";
+        del.onclick = () => { mergeQueue.splice(idx, 1); renderMergeQueue(); };
+
+        actions.append(up, down, del);
+        row.appendChild(actions);
+        box.appendChild(row);
+      });
+      document.getElementById("btnMergeSave").disabled = mergeQueue.length < 2;
+    }
+
+    document.getElementById("btnMergeSave").addEventListener("click", async () => {
+      setStatus("Fusion des PDF en cours...");
+      const mergedDoc = await PDFDocument.create();
+      for (const item of mergeQueue) {
+        const bytes = await fetchDriveBytes(item.id);
+        const src = await PDFDocument.load(bytes);
+        const pages = await mergedDoc.copyPages(src, src.getPageIndices());
+        pages.forEach(p => mergedDoc.addPage(p));
+      }
+      const mergedBytes = await mergedDoc.save();
+      const created = await createDrivePdf(`fusion_${Date.now()}.pdf`, mergedBytes);
+      setStatus(`Fusion enregistrée : ${created.name}`);
+    });
+
+    document.getElementById("pageInput").addEventListener("change", (e) => pdfDoc && renderPage(Number(e.target.value)));
+    document.getElementById("btnPrint").addEventListener("click", () => window.print());
+    document.getElementById("btnSearch").addEventListener("click", async () => {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      if (!pdfDoc || !q) return;
+      for (let p = currentPage; p <= pdfDoc.numPages; p++) {
+        const page = await pdfDoc.getPage(p);
+        const content = await page.getTextContent();
+        if (content.items.map(i => i.str).join(" ").toLowerCase().includes(q)) {
+          await renderPage(p);
+          return setStatus(`Trouvé page ${p}`);
+        }
+      }
+      setStatus("Aucune occurrence");
+    });
+  </script>
+</body>
+</html>
