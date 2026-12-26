@@ -159,6 +159,7 @@
     .empty-state h2 { margin: 0 0 8px; color: var(--text); font-size: 17px; }
 
     .page-wrap { position: relative; background: #fff; border-radius: 3px; box-shadow: var(--shadow-doc); display: none; transform-origin: top center; }
+    #pdfCanvas { display: block; }
     .search-layer { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
     .search-hit { position: absolute; border-radius: 2px; background: rgba(148, 163, 184, 0.45); mix-blend-mode: multiply; }
     .search-hit.current { background: rgba(100, 116, 139, 0.58); box-shadow: inset 0 -2px 0 #334155; }
@@ -433,8 +434,9 @@
       </div>
 
       <div class="card">
-        <div class="card-head"><strong>🖍️ Surlignages (page)</strong></div>
-        <div class="hint">Sélectionne du texte puis choisis une couleur. Clique sur un surlignage pour voir son nom.</div>
+        <div class="card-head"><strong>🖍️ Surlignages</strong></div>
+        <input id="highlightSearch" type="search" placeholder="🔍 Rechercher un surlignage..." />
+        <div class="hint">Recherche dans tout le document (mot, page ou couleur). Clique sur un élément pour y aller.</div>
         <div id="highlightList"><span class="hint">Aucun surlignage</span></div>
       </div>
     </aside>
@@ -508,6 +510,7 @@
 
     let pdfBytes = null, pdfDoc = null, currentFileHandle = null;
     let docKey = "", baseName = "document", pageNum = 1, scale = 1.25;
+    let pageCssWidth = 0, pageCssHeight = 0;
     let sigMode = false, pendingSig = null, compressLevel = "medium";
     let hasUnsavedChanges = false, hasEmbeddedSelig = false;
     let highlights = [], comments = [], customBookmarks = [], signatures = [];
@@ -537,6 +540,12 @@
       low:    { label: "petite",  quality: 0.72, scale: 1.0 },
       medium: { label: "moyenne", quality: 0.55, scale: 0.85 },
       max:    { label: "max",     quality: 0.38, scale: 0.7 }
+    };
+
+    const HL_COLOR_NAMES = {
+      "rgba(250,204,21,.45)": "jaune",
+      "rgba(74,222,128,.45)": "vert",
+      "rgba(244,114,182,.45)": "rose"
     };
 
     const clampScale = (v) => Math.min(3.5, Math.max(0.3, Math.round(v * 100) / 100));
@@ -806,7 +815,7 @@
 
     function closeCurrentPdf() {
       pdfBytes = null; pdfDoc = null; currentFileHandle = null;
-      docKey = ""; baseName = "document"; pageNum = 1;
+      docKey = ""; baseName = "document"; pageNum = 1; pageCssWidth = 0; pageCssHeight = 0;
       sigMode = false; pendingSig = null; hasUnsavedChanges = false; hasEmbeddedSelig = false;
       highlights = []; comments = []; customBookmarks = []; signatures = [];
       fieldWidgets = []; fieldValues = {}; focusedFieldKey = "";
@@ -822,6 +831,8 @@
       $("btnSig").classList.remove("active");
       $("pageCount").textContent = "0";
       $("pageInput").value = "1";
+      $("commentSearch").value = "";
+      $("highlightSearch").value = "";
       $("compressInfo").textContent = "Taille source : —";
       $("highlightList").innerHTML = "<span class='hint'>Aucun surlignage</span>";
       $("bookmarks").innerHTML = "";
@@ -859,13 +870,26 @@
 
     function renderHighlightList() {
       const box = $("highlightList");
-      const list = highlights.filter(h => h.page === pageNum);
-      if (!list.length) {
-        box.innerHTML = "<span class='hint'>Aucun surlignage sur cette page</span>";
+      const q = ($("highlightSearch").value || "").trim().toLowerCase();
+      const sorted = [...highlights].sort((a, b) => a.page - b.page);
+      const filtered = sorted.filter((hl, idx) => {
+        if (!q) return true;
+        const label = (hl.label || `Surlignage #${idx + 1}`).toLowerCase();
+        const colorName = HL_COLOR_NAMES[hl.color] || "";
+        return (
+          label.includes(q) ||
+          colorName.includes(q) ||
+          `page ${hl.page}`.includes(q) ||
+          `p.${hl.page}`.includes(q)
+        );
+      });
+
+      if (!filtered.length) {
+        box.innerHTML = `<span class='hint'>${q ? "Aucun surlignage trouvé" : "Aucun surlignage"}</span>`;
         return;
       }
       box.innerHTML = "";
-      list.forEach((hl, idx) => {
+      filtered.forEach((hl, idx) => {
         const row = document.createElement("div");
         row.className = "item" + (hl.id === selectedHlId ? " selected" : "");
         const sw = document.createElement("span");
@@ -900,9 +924,19 @@
 
         const lbl = document.createElement("span");
         lbl.className = "bookmark";
-        lbl.textContent = hl.label || `Surlignage #${idx + 1}`;
+        const displayLabel = hl.label || `Surlignage #${idx + 1}`;
+        lbl.textContent = `p.${hl.page} — ${displayLabel}`;
         lbl.title = lbl.textContent;
-        lbl.onclick = () => { selectedHlId = hl.id; renderAnnotations(); };
+        lbl.onclick = async () => {
+          selectedHlId = hl.id;
+          if (hl.page !== pageNum) {
+            pageNum = hl.page;
+            await renderPage();
+            showPageBar();
+          } else {
+            renderAnnotations();
+          }
+        };
 
         const editBtn = document.createElement("button");
         editBtn.textContent = "✎";
@@ -932,6 +966,7 @@
         box.appendChild(row);
       });
     }
+    $("highlightSearch").oninput = renderHighlightList;
 
     function openCommentModal(title, initialText, onSave, onDelete = null) {
       $("commentModalTitle").textContent = title;
@@ -1204,17 +1239,32 @@
       const page = await pdfDoc.getPage(pageNum);
       const vp = page.getViewport({ scale });
 
+      // Rendu haute définition (Retina / HiDPI) avec plafond mémoire sûr pour iPadOS
+      pageCssWidth = Math.round(vp.width);
+      pageCssHeight = Math.round(vp.height);
+      const rawDpr = window.devicePixelRatio || 1;
+      const maxCanvasPixels = 12_000_000;
+      const maxDprForSize = Math.sqrt(maxCanvasPixels / Math.max(1, pageCssWidth * pageCssHeight));
+      const outputScale = Math.max(1, Math.min(rawDpr, 2.5, maxDprForSize));
+
       const canvas = $("pdfCanvas");
-      canvas.width = Math.round(vp.width);
-      canvas.height = Math.round(vp.height);
-      $("pageWrap").style.width = `${canvas.width}px`;
-      $("pageWrap").style.height = `${canvas.height}px`;
+      canvas.width = Math.floor(pageCssWidth * outputScale);
+      canvas.height = Math.floor(pageCssHeight * outputScale);
+      canvas.style.width = `${pageCssWidth}px`;
+      canvas.style.height = `${pageCssHeight}px`;
+      $("pageWrap").style.width = `${pageCssWidth}px`;
+      $("pageWrap").style.height = `${pageCssHeight}px`;
       $("pageWrap").style.transform = "";
-      await page.render({
+
+      const renderCtx = {
         canvasContext: canvas.getContext("2d"),
         viewport: vp,
         annotationMode: hasEmbeddedSelig ? 0 : 1
-      }).promise;
+      };
+      if (outputScale !== 1) {
+        renderCtx.transform = [outputScale, 0, 0, outputScale, 0, 0];
+      }
+      await page.render(renderCtx).promise;
 
       const tl = $("textLayer");
       tl.innerHTML = "";
@@ -1611,7 +1661,8 @@
     function renderAnnotations() {
       const layer = $("annoLayer");
       layer.innerHTML = "";
-      const w = $("pdfCanvas").width, h = $("pdfCanvas").height;
+      const w = pageCssWidth || $("pageWrap").clientWidth || 0;
+      const h = pageCssHeight || $("pageWrap").clientHeight || 0;
 
       for (const hl of highlights.filter(x => x.page === pageNum)) {
         for (const r of hl.rects) {
@@ -1663,8 +1714,9 @@
     function renderCommentList() {
       const box = $("commentList");
       const q = ($("commentSearch").value || "").trim().toLowerCase();
-      const filtered = comments.filter(c => !q || c.text.toLowerCase().includes(q) || `page ${c.page}`.includes(q));
-      if (!filtered.length) return (box.innerHTML = "<span class='hint'>Aucun commentaire</span>");
+      const sorted = [...comments].sort((a, b) => a.page - b.page);
+      const filtered = sorted.filter(c => !q || c.text.toLowerCase().includes(q) || `page ${c.page}`.includes(q) || `p.${c.page}`.includes(q));
+      if (!filtered.length) return (box.innerHTML = `<span class='hint'>${q ? "Aucun commentaire trouvé" : "Aucun commentaire"}</span>`);
       box.innerHTML = "";
       for (const c of filtered) {
         const row = document.createElement("div");
@@ -1672,6 +1724,7 @@
         const span = document.createElement("span");
         span.className = "bookmark";
         span.textContent = `p.${c.page} — ${c.text}`;
+        span.title = span.textContent;
         span.onclick = async () => {
           activeCommentId = c.id;
           if (c.page !== pageNum) { pageNum = c.page; await renderPage(); showPageBar(); }
@@ -1739,7 +1792,6 @@
     $("btnFitPage").onclick = fitPageToViewport;
     $("btnFitWidth").onclick = fitPageToWidth;
 
-    // Ouverture PDF via File System Access (ChromeOS Flex / Android Chrome) avec repli iPad/Safari
     $("btnOpenPdf").onclick = async () => {
       if (window.showOpenFilePicker) {
         try {
