@@ -115,9 +115,6 @@
     .row > * { flex: 1; }
     .hint { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
 
-    .mode-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
-    .mode-grid button { padding: 6px 4px; font-size: 11.5px; text-align: center; }
-
     .preset-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
     .preset-btn.selected { border-color: var(--accent); background: rgba(56, 189, 248, 0.18); color: #e0f2fe; }
 
@@ -165,29 +162,15 @@
     .search-hit.current { background: rgba(100, 116, 139, 0.58); box-shadow: inset 0 -2px 0 #334155; }
 
     .anno-layer { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
-    .hl-rect { position: absolute; border-radius: 2px; pointer-events: auto; cursor: pointer; mix-blend-mode: multiply; }
+    .hl-rect { position: absolute; border-radius: 2px; pointer-events: none; mix-blend-mode: multiply; }
     .hl-rect.selected { outline: none; box-shadow: none; filter: saturate(1.28); }
     .comment-line {
       position: absolute; height: 4px; border-bottom: 2px dotted #d97706;
-      pointer-events: auto; cursor: pointer; background: rgba(245, 158, 11, 0.12);
+      pointer-events: none; background: rgba(245, 158, 11, 0.12);
     }
-    .comment-line:hover, .comment-line.active { border-bottom-color: #f59e0b; background: rgba(245, 158, 11, 0.28); }
+    .comment-line.active { border-bottom-color: #f59e0b; background: rgba(245, 158, 11, 0.28); }
 
-    .form-layer { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
-    .field-box {
-      position: absolute; border: 1px dashed rgba(2, 132, 199, 0.55);
-      background: rgba(56, 189, 248, 0.08); color: #0f172a;
-      display: flex; align-items: center; padding: 0 4px; overflow: hidden; white-space: nowrap;
-      font-family: Helvetica, Arial, sans-serif; font-weight: 600; border-radius: 2px;
-      pointer-events: auto; cursor: pointer;
-    }
-    .field-box.active {
-      border: 2px solid #0284c7;
-      background: rgba(56, 189, 248, 0.22);
-      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.35);
-      z-index: 5;
-    }
-
+    /* Couche texte toujours sélectionnable (sauf en mode pose de signature) */
     .textLayer {
       position: absolute; inset: 0; overflow: hidden; opacity: 1; line-height: 1;
       z-index: 4;
@@ -205,23 +188,65 @@
     }
     .textLayer ::selection { background: rgba(56, 189, 248, 0.35); }
 
+    /* Formulaire au-dessus de la couche texte pour cliquer directement les cases */
+    .form-layer { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+    .field-box {
+      position: absolute; border: 1px dashed rgba(2, 132, 199, 0.55);
+      background: rgba(56, 189, 248, 0.08); color: #0f172a;
+      display: flex; align-items: center; padding: 0 4px; overflow: hidden; white-space: nowrap;
+      font-family: Helvetica, Arial, sans-serif; font-weight: 600; border-radius: 2px;
+      pointer-events: auto; cursor: pointer;
+    }
+    .field-box.active {
+      border: 2px solid #0284c7;
+      background: rgba(56, 189, 248, 0.22);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.35);
+      z-index: 6;
+    }
+
     .sig-box {
-      position: absolute; z-index: 6; border: 2px dashed #0284c7; background: rgba(2, 132, 199, 0.14);
+      position: absolute; z-index: 7; border: 2px dashed #0284c7; background: rgba(2, 132, 199, 0.14);
       color: #0f172a; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 4px;
       transform: translate(-50%, -50%); pointer-events: none;
     }
 
-    /* Barre flottante de validation de sélection (iPad / tactile) */
+    /* Barre flottante universelle dès qu'un texte est sélectionné */
     .sel-action-bar {
       position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
       z-index: 65; display: none; align-items: center; gap: 8px;
-      padding: 8px 12px; border-radius: 999px;
+      padding: 7px 12px; border-radius: 999px;
       background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(12px);
       border: 1px solid var(--border-strong);
       box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
     }
     .sel-action-bar.visible { display: inline-flex; }
-    .sel-action-bar button { border-radius: 999px; padding: 8px 14px; font-size: 13px; }
+    .sel-action-bar .sep { width: 1px; height: 22px; background: var(--border-strong); }
+    .sel-action-bar button { border-radius: 999px; padding: 7px 12px; font-size: 13px; }
+    .sel-action-bar .color-dot {
+      width: 28px; height: 28px; padding: 0; border-radius: 999px;
+      border: 2px solid rgba(255, 255, 255, 0.55);
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: transform .12s;
+    }
+    .sel-action-bar .color-dot:hover { transform: scale(1.12); border-color: #fff; }
+
+    /* Info-bulle interactive au clic/tap sur un surlignage ou un commentaire */
+    .anno-popover {
+      position: fixed; z-index: 68; display: none; flex-direction: column; gap: 8px;
+      min-width: 210px; max-width: 320px; padding: 10px 12px;
+      background: rgba(15, 23, 42, 0.98); color: #f8fafc;
+      border: 1px solid var(--border-strong); border-radius: 10px;
+      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.55);
+      font-size: 12.5px;
+    }
+    .anno-popover.open { display: flex; }
+    .anno-pop-item { display: flex; flex-direction: column; gap: 5px; }
+    .anno-pop-item + .anno-pop-item { padding-top: 8px; border-top: 1px solid var(--border); }
+    .anno-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+    .anno-pop-head-left { display: inline-flex; align-items: center; gap: 6px; }
+    .anno-pop-body { color: #f1f5f9; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+    .anno-pop-actions { display: flex; gap: 6px; }
+    .anno-pop-actions button { padding: 3px 8px; font-size: 11.5px; }
 
     .tooltip {
       position: fixed; pointer-events: none; z-index: 70; display: none;
@@ -244,7 +269,7 @@
     .modal textarea { width: 100%; min-height: 90px; resize: vertical; }
 
     @media print {
-      header, .drawer-wrap, aside, .tooltip, .empty-state, .modal-backdrop, .textLayer, .page-bar, .field-box, .search-layer, .sel-action-bar { display: none !important; }
+      header, .drawer-wrap, aside, .tooltip, .empty-state, .modal-backdrop, .textLayer, .page-bar, .field-box, .search-layer, .sel-action-bar, .anno-popover { display: none !important; }
       main { padding: 0; overflow: visible; background: none; }
       .page-wrap { box-shadow: none; transform: none !important; }
     }
@@ -300,23 +325,6 @@
         </div>
 
         <div id="tab-tools" class="tab-panel active">
-          <section class="card">
-            <strong>🎯 Mode d’interaction</strong>
-            <div class="mode-grid">
-              <button id="btnModeRead" class="active" disabled title="Cliquer sur les surlignages, commentaires ou cases à cocher">📖 Lire</button>
-              <button id="btnHighlight" disabled title="Sélectionner du texte pour surligner">🖍️ Surligner</button>
-              <button id="btnCommentMode" disabled title="Sélectionner du texte pour commenter">💬 Commenter</button>
-            </div>
-            <div class="row" style="align-items:center;">
-              <span class="hint" style="flex:none;">Couleur :</span>
-              <select id="color" title="Couleur de surlignage">
-                <option value="rgba(250,204,21,.45)">🟡 Jaune</option>
-                <option value="rgba(74,222,128,.45)">🟢 Vert</option>
-                <option value="rgba(244,114,182,.45)">🩷 Rose</option>
-              </select>
-            </div>
-          </section>
-
           <section class="card">
             <div class="card-head"><strong>🔖 Signets</strong><button id="btnAddBm" disabled>+ Page</button></div>
             <div id="bookmarks"></div>
@@ -412,8 +420,8 @@
         <canvas id="pdfCanvas"></canvas>
         <div id="searchLayer" class="search-layer"></div>
         <div id="annoLayer" class="anno-layer"></div>
-        <div id="formLayer" class="form-layer"></div>
         <div id="textLayer" class="textLayer"></div>
+        <div id="formLayer" class="form-layer"></div>
       </div>
     </main>
 
@@ -421,23 +429,29 @@
       <div class="card">
         <div class="card-head"><strong>💬 Commentaires</strong><button id="btnCloseComments">×</button></div>
         <input id="commentSearch" type="search" placeholder="🔍 Rechercher un commentaire..." />
-        <div class="hint">Sélectionne du texte sur le PDF en mode <strong>Commenter</strong>.</div>
+        <div class="hint">Sélectionne du texte sur le PDF puis clique sur <strong>💬 Commenter</strong>.</div>
         <div id="commentList"></div>
       </div>
 
       <div class="card">
         <div class="card-head"><strong>🖍️ Surlignages (page)</strong></div>
-        <div class="hint">Clique sur <strong>✎</strong> pour renommer, change la couleur ou supprime avec <strong>×</strong>.</div>
+        <div class="hint">Sélectionne du texte puis choisis une couleur. Clique sur un surlignage pour voir son nom.</div>
         <div id="highlightList"><span class="hint">Aucun surlignage</span></div>
       </div>
     </aside>
   </div>
 
   <div id="selActionBar" class="sel-action-bar">
-    <button id="btnApplySelection" class="primary" type="button">🖍️ Surligner la sélection</button>
-    <button id="btnCancelSelection" type="button" title="Annuler la sélection">×</button>
+    <span style="font-size:12px;color:var(--muted);padding-left:4px;">🖍️</span>
+    <button class="color-dot" type="button" data-hl-color="rgba(250,204,21,.45)" title="Surligner en jaune" style="background:#facc15;"></button>
+    <button class="color-dot" type="button" data-hl-color="rgba(74,222,128,.45)" title="Surligner en vert" style="background:#4ade80;"></button>
+    <button class="color-dot" type="button" data-hl-color="rgba(244,114,182,.45)" title="Surligner en rose" style="background:#f472b6;"></button>
+    <span class="sep"></span>
+    <button id="btnSelComment" class="primary" type="button">💬 Commenter</button>
+    <button id="btnCancelSelection" type="button" title="Fermer">×</button>
   </div>
 
+  <div id="annoPopover" class="anno-popover"></div>
   <div id="tooltip" class="tooltip"></div>
 
   <div id="nameModal" class="modal-backdrop">
@@ -478,6 +492,7 @@
     const $ = (id) => document.getElementById(id);
     const setStatus = (t) => { $("status").textContent = t; };
     const tooltip = $("tooltip");
+    const annoPopover = $("annoPopover");
 
     let pdfjsLib = null, PDFDocument = null;
     try {
@@ -491,7 +506,6 @@
     }
 
     let pdfBytes = null, pdfDoc = null, docKey = "", baseName = "document", pageNum = 1, scale = 1.25;
-    let activeTool = "read"; // "read" | "highlight" | "comment"
     let sigMode = false, pendingSig = null, compressLevel = "medium";
     let hasUnsavedChanges = false;
     let highlights = [], comments = [], customBookmarks = [], signatures = [];
@@ -509,16 +523,12 @@
     let pageBarTimer = null;
     let tooltipTouchTimer = null;
 
-    // Suivi de sélection tactile (iPad / smartphone)
+    // Sélection active (compatible iPad / smartphone + ordinateur)
     let pendingSelection = null; // { text, rects, page }
-    let lastTouchTime = 0;
-    document.addEventListener("touchstart", () => { lastTouchTime = Date.now(); }, { passive: true, capture: true });
-    const wasRecentTouch = () => (Date.now() - lastTouchTime) < 1200;
 
     const DOC_BUTTON_IDS = [
       "prevPage","nextPage","pageInput","zoomOut","zoomSelect","zoomIn","btnFitPage","btnFitWidth",
-      "btnSearch","btnModeRead","btnHighlight","btnCommentMode",
-      "btnAddBm","btnExtract","btnDeletePages","btnDeleteCurrent",
+      "btnSearch","btnAddBm","btnExtract","btnDeletePages","btnDeleteCurrent",
       "btnCompress","btnImg","btnExport","btnClosePdf","btnPrint"
     ];
 
@@ -545,6 +555,121 @@
       pendingSelection = null;
       $("selActionBar").classList.remove("visible");
     }
+
+    function hideAnnoPopover() {
+      annoPopover.classList.remove("open");
+      annoPopover.innerHTML = "";
+    }
+
+    function showAnnoPopover(clientX, clientY, hitComments, hitHighlights) {
+      annoPopover.innerHTML = "";
+      if (!hitComments.length && !hitHighlights.length) {
+        hideAnnoPopover();
+        return;
+      }
+
+      for (const c of hitComments) {
+        const block = document.createElement("div");
+        block.className = "anno-pop-item";
+        const head = document.createElement("div");
+        head.className = "anno-pop-head";
+        head.innerHTML = `<span class="anno-pop-head-left">💬 Commentaire</span>`;
+        const closeBtn = document.createElement("button");
+        closeBtn.textContent = "×";
+        closeBtn.style.padding = "1px 6px";
+        closeBtn.onclick = (e) => { e.stopPropagation(); hideAnnoPopover(); };
+        head.appendChild(closeBtn);
+
+        const body = document.createElement("div");
+        body.className = "anno-pop-body";
+        body.textContent = c.text;
+
+        const actions = document.createElement("div");
+        actions.className = "anno-pop-actions";
+        const btnEdit = document.createElement("button");
+        btnEdit.textContent = "✎ Modifier";
+        btnEdit.onclick = (e) => { e.stopPropagation(); hideAnnoPopover(); editComment(c.id); };
+        const btnDel = document.createElement("button");
+        btnDel.className = "danger";
+        btnDel.textContent = "🗑️ Supprimer";
+        btnDel.onclick = (e) => {
+          e.stopPropagation();
+          comments = comments.filter(x => x.id !== c.id);
+          if (activeCommentId === c.id) activeCommentId = "";
+          markDirty(); saveLocal(); hideAnnoPopover(); renderAnnotations(); renderCommentList();
+        };
+        actions.append(btnEdit, btnDel);
+        block.append(head, body, actions);
+        annoPopover.appendChild(block);
+      }
+
+      for (const hl of hitHighlights) {
+        const block = document.createElement("div");
+        block.className = "anno-pop-item";
+        const head = document.createElement("div");
+        head.className = "anno-pop-head";
+        const left = document.createElement("span");
+        left.className = "anno-pop-head-left";
+        const sw = document.createElement("span");
+        sw.className = "swatch";
+        sw.style.background = hl.color;
+        left.append(sw, "Surlignage");
+        head.appendChild(left);
+
+        if (!hitComments.length) {
+          const closeBtn = document.createElement("button");
+          closeBtn.textContent = "×";
+          closeBtn.style.padding = "1px 6px";
+          closeBtn.onclick = (e) => { e.stopPropagation(); hideAnnoPopover(); };
+          head.appendChild(closeBtn);
+        }
+
+        const body = document.createElement("div");
+        body.className = "anno-pop-body";
+        body.textContent = hl.label || "Surlignage";
+
+        const actions = document.createElement("div");
+        actions.className = "anno-pop-actions";
+        const btnEdit = document.createElement("button");
+        btnEdit.textContent = "✎ Renommer";
+        btnEdit.onclick = (e) => {
+          e.stopPropagation();
+          hideAnnoPopover();
+          openNameModal("Nom du surlignage", hl.label || "Surlignage", (newLabel) => {
+            hl.label = newLabel;
+            markDirty(); saveLocal(); renderHighlightList();
+          });
+        };
+        const btnDel = document.createElement("button");
+        btnDel.className = "danger";
+        btnDel.textContent = "🗑️ Supprimer";
+        btnDel.onclick = (e) => {
+          e.stopPropagation();
+          highlights = highlights.filter(x => x.id !== hl.id);
+          if (selectedHlId === hl.id) selectedHlId = "";
+          markDirty(); saveLocal(); hideAnnoPopover(); renderAnnotations();
+        };
+        actions.append(btnEdit, btnDel);
+        block.append(head, body, actions);
+        annoPopover.appendChild(block);
+      }
+
+      annoPopover.classList.add("open");
+      const rect = annoPopover.getBoundingClientRect();
+      const pad = 12;
+      let left = clientX + pad;
+      let top = clientY + pad;
+      if (left + rect.width > window.innerWidth - 10) left = Math.max(10, window.innerWidth - rect.width - 10);
+      if (top + rect.height > window.innerHeight - 10) top = Math.max(10, clientY - rect.height - pad);
+      annoPopover.style.left = `${left}px`;
+      annoPopover.style.top = `${top}px`;
+    }
+
+    document.addEventListener("mousedown", (e) => {
+      if (annoPopover.classList.contains("open") && !annoPopover.contains(e.target) && !$("pageWrap").contains(e.target)) {
+        hideAnnoPopover();
+      }
+    });
 
     function showTooltipAt(text, clientX, clientY) {
       if (!text) return;
@@ -637,27 +762,16 @@
 
     const setCursorMode = () => {
       const tl = $("textLayer");
-      $("btnModeRead").classList.toggle("active", !sigMode && activeTool === "read");
-      $("btnHighlight").classList.toggle("active", !sigMode && activeTool === "highlight");
-      $("btnCommentMode").classList.toggle("active", !sigMode && activeTool === "comment");
       if (sigMode) {
         tl.classList.add("no-select");
         $("pageWrap").style.cursor = "crosshair";
         hideSelectionActionBar();
-      } else if (activeTool === "highlight" || activeTool === "comment") {
-        $("pageWrap").style.cursor = "default";
-        tl.classList.remove("no-select");
+        hideAnnoPopover();
       } else {
+        tl.classList.remove("no-select");
         $("pageWrap").style.cursor = "default";
-        tl.classList.add("no-select");
-        hideSelectionActionBar();
       }
     };
-
-    function openRightDrawer() {
-      $("commentsDrawer").classList.add("open");
-      $("btnCommentsDrawer").classList.add("active");
-    }
 
     function clearSearch() {
       searchQuery = "";
@@ -677,6 +791,7 @@
       selectedHlId = ""; editingHlId = ""; activeCommentId = ""; insertedBytes = null;
       clearSearch();
       hideSelectionActionBar();
+      hideAnnoPopover();
       clearTimeout(pageBarTimer);
 
       DOC_BUTTON_IDS.forEach(id => $(id).disabled = true);
@@ -714,7 +829,6 @@
     };
 
     function startInlineRename(hlId) {
-      openRightDrawer();
       editingHlId = hlId;
       renderHighlightList();
       const inp = document.querySelector(`input.inline-edit[data-hl-id="${hlId}"]`);
@@ -843,6 +957,7 @@
 
     window.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") { e.preventDefault(); $("btnDrawer").click(); return; }
+      if (e.key === "Escape") hideAnnoPopover();
       if ($("nameModal").classList.contains("open") || $("commentModal").classList.contains("open") || $("closeConfirmModal").classList.contains("open")) {
         if (e.key === "Escape") $("closeConfirmModal").classList.remove("open");
         return;
@@ -852,6 +967,7 @@
       if ((e.key === "Delete" || e.key === "Backspace") && selectedHlId) {
         highlights = highlights.filter(h => h.id !== selectedHlId);
         selectedHlId = "";
+        hideAnnoPopover();
         markDirty(); saveLocal(); renderAnnotations();
         return;
       }
@@ -940,6 +1056,7 @@
         selectedHlId = ""; editingHlId = "";
         clearSearch();
         hideSelectionActionBar();
+        hideAnnoPopover();
 
         if (!keepAnnotations) {
           const savedAnno = JSON.parse(localStorage.getItem(`selig_anno_${docKey}`) || "{}");
@@ -969,6 +1086,7 @@
     async function renderPage() {
       if (!pdfDoc) return;
       hideSelectionActionBar();
+      hideAnnoPopover();
       pageNum = Math.min(Math.max(1, pageNum), pdfDoc.numPages);
       $("pageInput").value = pageNum;
       syncZoomSelect();
@@ -1199,18 +1317,49 @@
       }
     });
 
-    // Double-tap tactile (smartphone / iPad) et double-clic en mode lecture -> ajuster à la largeur
+    // Détection d'un clic/tap sur un surlignage ou un commentaire
+    function inspectAnnotationsAtPoint(clientX, clientY) {
+      const r = $("pageWrap").getBoundingClientRect();
+      if (!r.width || !r.height) return false;
+      const nx = (clientX - r.left) / r.width;
+      const ny = (clientY - r.top) / r.height;
+      const pad = 0.004;
+
+      const hitComments = comments.filter(c =>
+        c.page === pageNum &&
+        c.rects.some(rc => nx >= rc.x - pad && nx <= rc.x + rc.w + pad && ny >= rc.y - pad && ny <= rc.y + rc.h + pad)
+      );
+      const hitHighlights = highlights.filter(hl =>
+        hl.page === pageNum &&
+        hl.rects.some(rc => nx >= rc.x - pad && nx <= rc.x + rc.w + pad && ny >= rc.y - pad && ny <= rc.y + rc.h + pad)
+      );
+
+      if (hitComments.length || hitHighlights.length) {
+        selectedHlId = hitHighlights[hitHighlights.length - 1]?.id || "";
+        activeCommentId = hitComments[hitComments.length - 1]?.id || "";
+        renderAnnotations();
+        renderCommentList();
+        showAnnoPopover(clientX, clientY, hitComments, hitHighlights);
+        return true;
+      }
+      hideAnnoPopover();
+      return false;
+    }
+
+    // Double-tap tactile (iPad / smartphone) -> ajuster à la largeur
     let lastTapTime = 0, lastTapX = 0, lastTapY = 0;
     $("pageWrap").addEventListener("touchend", (e) => {
       if (!pdfDoc || sigMode || pinchStartDist || e.changedTouches.length !== 1) return;
-      if (activeTool !== "read") { showPageBar(); return; }
-      if (e.target.closest(".field-box, .comment-line")) return;
+      if (e.target.closest(".field-box")) return;
       const t = e.changedTouches[0];
       const now = Date.now();
       const dist = Math.hypot(t.clientX - lastTapX, t.clientY - lastTapY);
       if (now - lastTapTime < 320 && dist < 35) {
         e.preventDefault();
         lastTapTime = 0;
+        window.getSelection()?.removeAllRanges();
+        hideSelectionActionBar();
+        hideAnnoPopover();
         fitPageToWidth();
       } else {
         lastTapTime = now;
@@ -1219,12 +1368,6 @@
         showPageBar();
       }
     }, { passive: false });
-
-    $("pageWrap").addEventListener("dblclick", (e) => {
-      if (!pdfDoc || sigMode || activeTool !== "read") return;
-      if (e.target.closest(".field-box, .comment-line")) return;
-      fitPageToWidth();
-    });
 
     function renderFormOverlay(vp) {
       const layer = $("formLayer");
@@ -1245,6 +1388,7 @@
         div.onclick = (e) => {
           e.stopPropagation();
           showPageBar();
+          hideAnnoPopover();
           focusedFieldKey = w.key;
           if (w.kind === "checkbox") {
             fieldValues[w.key] = !fieldValues[w.key];
@@ -1302,35 +1446,53 @@
       return merged;
     }
 
-    function applySelectionAction(selectedText, rects, targetPage) {
-      if (!selectedText || !rects.length) return;
+    function getCurrentSelectionPayload() {
+      const sel = window.getSelection();
+      const liveText = sel ? sel.toString().trim() : "";
+      const liveRects = liveText ? getSelectionRectsInPage() : [];
+      if (liveText && liveRects.length) {
+        return { text: liveText, rects: liveRects, page: pageNum };
+      }
+      return pendingSelection;
+    }
+
+    function applyHighlightWithColor(colorVal) {
+      const payload = getCurrentSelectionPayload();
+      if (!payload) return;
+      const { text, rects, page } = payload;
       window.getSelection()?.removeAllRanges();
       hideSelectionActionBar();
 
-      if (activeTool === "highlight") {
-        const id = crypto.randomUUID();
-        const label = selectedText.length > 28 ? `${selectedText.slice(0, 28)}…` : selectedText;
-        highlights.push({ id, page: targetPage, color: $("color").value, label, rects });
-        selectedHlId = id;
-        markDirty(); saveLocal();
-        openRightDrawer();
-        renderAnnotations();
-      } else if (activeTool === "comment") {
-        const savedRects = rects.map(r => ({ ...r }));
-        openCommentModal(
-          `Nouveau commentaire (p.${targetPage})`,
-          "",
-          (text) => {
-            const id = crypto.randomUUID();
-            comments.push({ id, page: targetPage, text, rects: savedRects });
-            activeCommentId = id;
-            openRightDrawer();
-            markDirty(); saveLocal();
-            renderAnnotations();
-            renderCommentList();
-          }
-        );
-      }
+      const id = crypto.randomUUID();
+      const label = text.length > 28 ? `${text.slice(0, 28)}…` : text;
+      highlights.push({ id, page, color: colorVal, label, rects: rects.map(r => ({ ...r })) });
+      selectedHlId = id;
+      markDirty(); saveLocal();
+      renderAnnotations();
+      setStatus("Texte surligné");
+    }
+
+    function applyCommentOnSelection() {
+      const payload = getCurrentSelectionPayload();
+      if (!payload) return;
+      const savedRects = payload.rects.map(r => ({ ...r }));
+      const savedPage = payload.page;
+      window.getSelection()?.removeAllRanges();
+      hideSelectionActionBar();
+
+      openCommentModal(
+        `Nouveau commentaire (p.${savedPage})`,
+        "",
+        (text) => {
+          const id = crypto.randomUUID();
+          comments.push({ id, page: savedPage, text, rects: savedRects });
+          activeCommentId = id;
+          markDirty(); saveLocal();
+          renderAnnotations();
+          renderCommentList();
+          setStatus("Commentaire ajouté");
+        }
+      );
     }
 
     function renderAnnotations() {
@@ -1345,13 +1507,6 @@
           div.style.left = `${r.x * w}px`; div.style.top = `${r.y * h}px`;
           div.style.width = `${r.w * w}px`; div.style.height = `${r.h * h}px`;
           div.style.background = hl.color;
-          div.onclick = (e) => {
-            e.stopPropagation();
-            showPageBar();
-            selectedHlId = hl.id;
-            openRightDrawer();
-            renderAnnotations();
-          };
           layer.appendChild(div);
         }
       }
@@ -1361,10 +1516,6 @@
           const line = document.createElement("div");
           line.className = "comment-line" + (c.id === activeCommentId ? " active" : "");
           line.style.left = `${r.x * w}px`; line.style.top = `${(r.y + r.h) * h - 2}px`; line.style.width = `${r.w * w}px`;
-          const show = (e) => showTooltipAt(c.text, e.clientX, e.clientY);
-          line.onmouseenter = line.onmousemove = show;
-          line.onmouseleave = hideTooltip;
-          line.onclick = (e) => { e.stopPropagation(); showPageBar(); activeCommentId = c.id; editComment(c.id); };
           layer.appendChild(line);
         }
       }
@@ -1425,87 +1576,50 @@
     }
     $("commentSearch").oninput = renderCommentList;
 
-    // Souris (ChromeOS Flex / desktop) : validation immédiate au relâchement
-    $("textLayer").addEventListener("mouseup", () => {
-      if (!pdfDoc || sigMode || wasRecentTouch()) return;
-      if (activeTool !== "highlight" && activeTool !== "comment") return;
-      const sel = window.getSelection();
-      const selectedText = sel ? sel.toString().trim() : "";
-      if (!sel || sel.isCollapsed || !selectedText) return;
-      const rects = getSelectionRectsInPage();
-      if (!rects.length) return;
-      applySelectionAction(selectedText, rects, pageNum);
-    });
-
-    // Tactile (iPad / smartphone) : écoute selectionchange + bouton flottant
+    // Écoute universelle de la sélection de texte (iPad + ordinateur) sans casser le menu natif
     let selChangeTimer = null;
     document.addEventListener("selectionchange", () => {
       if (!pdfDoc || sigMode) return;
-      if (activeTool !== "highlight" && activeTool !== "comment") {
-        hideSelectionActionBar();
-        return;
-      }
       clearTimeout(selChangeTimer);
       selChangeTimer = setTimeout(() => {
         const sel = window.getSelection();
         const text = sel ? sel.toString().trim() : "";
         if (!text || !isSelectionInsideTextLayer(sel)) {
-          if (!wasRecentTouch()) hideSelectionActionBar();
-          else if (!text) hideSelectionActionBar();
+          hideSelectionActionBar();
           return;
         }
         const rects = getSelectionRectsInPage();
-        if (!rects.length) return;
+        if (!rects.length) {
+          hideSelectionActionBar();
+          return;
+        }
+        hideAnnoPopover();
         pendingSelection = { text, rects, page: pageNum };
-        $("btnApplySelection").textContent = activeTool === "comment"
-          ? "💬 Commenter la sélection"
-          : "🖍️ Surligner la sélection";
         $("selActionBar").classList.add("visible");
-      }, 120);
+      }, 100);
     });
 
-    // Empêcher la perte de sélection au toucher du bouton flottant sur iPadOS
-    $("btnApplySelection").addEventListener("mousedown", (e) => e.preventDefault());
-    $("btnApplySelection").addEventListener("touchstart", (e) => {
+    // Actions de la barre flottante (compatibles tactile iPadOS + souris)
+    document.querySelectorAll("#selActionBar .color-dot").forEach((btn) => {
+      const colorVal = btn.dataset.hlColor;
+      btn.addEventListener("mousedown", (e) => e.preventDefault());
+      btn.addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        applyHighlightWithColor(colorVal);
+      }, { passive: false });
+      btn.addEventListener("click", () => applyHighlightWithColor(colorVal));
+    });
+
+    $("btnSelComment").addEventListener("mousedown", (e) => e.preventDefault());
+    $("btnSelComment").addEventListener("touchstart", (e) => {
       e.preventDefault();
-      if (pendingSelection) {
-        applySelectionAction(pendingSelection.text, pendingSelection.rects, pendingSelection.page);
-      }
+      applyCommentOnSelection();
     }, { passive: false });
-    $("btnApplySelection").onclick = () => {
-      const sel = window.getSelection();
-      const liveText = sel ? sel.toString().trim() : "";
-      const liveRects = liveText ? getSelectionRectsInPage() : [];
-      if (liveText && liveRects.length) {
-        applySelectionAction(liveText, liveRects, pageNum);
-      } else if (pendingSelection) {
-        applySelectionAction(pendingSelection.text, pendingSelection.rects, pendingSelection.page);
-      }
-    };
+    $("btnSelComment").addEventListener("click", () => applyCommentOnSelection());
+
     $("btnCancelSelection").onclick = () => {
       window.getSelection()?.removeAllRanges();
       hideSelectionActionBar();
-    };
-
-    $("btnModeRead").onclick = () => {
-      sigMode = false; $("btnSig").classList.remove("active");
-      activeTool = "read";
-      setCursorMode();
-      setStatus("Mode lecture");
-    };
-    $("btnHighlight").onclick = () => {
-      sigMode = false; $("btnSig").classList.remove("active");
-      activeTool = "highlight";
-      openRightDrawer();
-      setCursorMode();
-      setStatus("Mode surlignage — sélectionne du texte");
-    };
-    $("btnCommentMode").onclick = () => {
-      sigMode = false; $("btnSig").classList.remove("active");
-      activeTool = "comment";
-      openRightDrawer();
-      setCursorMode();
-      setStatus("Mode commentaire — sélectionne du texte");
     };
 
     $("zoomOut").onclick = () => { scale = clampScale(scale - 0.25); renderPage(); };
@@ -1526,14 +1640,22 @@
       $("btnSig").disabled = false; setStatus("Clique Poser puis sur la page");
     };
     $("btnSig").onclick = () => { sigMode = !sigMode; $("btnSig").classList.toggle("active", sigMode); setCursorMode(); };
+
+    // Clic simple sur la page : affiche la barre de pagination + ouvre l'info-bulle si clic sur surlignage/commentaire
     $("pageWrap").onclick = (e) => {
       showPageBar();
-      if (!sigMode || !pendingSig || !pdfDoc) return;
-      const r = $("pageWrap").getBoundingClientRect();
-      signatures.push({ page: pageNum, x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, w: 0.22, ...pendingSig });
-      sigMode = false; $("btnSig").classList.remove("active"); setCursorMode();
-      markDirty();
-      renderAnnotations(); setStatus("Signature ajoutée");
+      if (sigMode && pendingSig && pdfDoc) {
+        const r = $("pageWrap").getBoundingClientRect();
+        signatures.push({ page: pageNum, x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, w: 0.22, ...pendingSig });
+        sigMode = false; $("btnSig").classList.remove("active"); setCursorMode();
+        markDirty();
+        renderAnnotations(); setStatus("Signature ajoutée");
+        return;
+      }
+      if (e.target.closest(".field-box")) return;
+      const sel = window.getSelection();
+      if (sel && !sel.isCollapsed && sel.toString().trim()) return;
+      inspectAnnotationsAtPoint(e.clientX, e.clientY);
     };
 
     async function inspectFormFields() {
