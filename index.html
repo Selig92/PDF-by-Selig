@@ -1314,10 +1314,10 @@
       if (!pdfDoc) return;
       const page = await pdfDoc.getPage(pageNum);
       const vp1 = page.getViewport({ scale: 1 });
-      const dz = $("dropZone");
+      const dzEl = $("dropZone");
       const barH = $("pageBar").offsetHeight || 40;
-      const availW = Math.max(200, dz.clientWidth - 48);
-      const availH = Math.max(200, dz.clientHeight - barH - 58);
+      const availW = Math.max(200, dzEl.clientWidth - 48);
+      const availH = Math.max(200, dzEl.clientHeight - barH - 58);
       scale = clampScale(Math.min(availW / vp1.width, availH / vp1.height));
       await renderPage();
       setStatus(`Page cadrée (${Math.round(scale * 100)}%)`);
@@ -1327,8 +1327,8 @@
       if (!pdfDoc) return;
       const page = await pdfDoc.getPage(pageNum);
       const vp1 = page.getViewport({ scale: 1 });
-      const dz = $("dropZone");
-      const availW = Math.max(200, dz.clientWidth - 48);
+      const dzEl = $("dropZone");
+      const availW = Math.max(200, dzEl.clientWidth - 48);
       scale = clampScale(availW / vp1.width);
       await renderPage();
       setStatus(`Largeur ajustée (${Math.round(scale * 100)}%)`);
@@ -1442,6 +1442,7 @@
     $("btnSearchPrev").onclick = () => goToMatch(currentMatchIdx - 1);
     $("btnSearchNext").onclick = () => goToMatch(currentMatchIdx + 1);
 
+    // Zoom trackpad (Ctrl + molette)
     let wheelZoomTimer = null;
     $("dropZone").addEventListener("wheel", (e) => {
       if (!pdfDoc || (!e.ctrlKey && !e.metaKey)) return;
@@ -1453,14 +1454,41 @@
       wheelZoomTimer = setTimeout(() => renderPage(), 90);
     }, { passive: false });
 
+    // Gestes tactiles : pincement pour zoomer + balayage horizontal pour changer de page
     let pinchStartDist = 0, pinchStartScale = 1.25, pinchRatio = 1;
+    let swipeStartX = 0, swipeStartY = 0, swipeStartTime = 0, swipeStartScrollLeft = 0;
+    let swipeTracking = false, gestureUsedMultiTouch = false;
+    let lastTapTime = 0, lastTapX = 0, lastTapY = 0;
     const touchDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
 
+    function hasActiveTextSelection() {
+      const sel = window.getSelection();
+      return !!(pendingSelection || (sel && !sel.isCollapsed && sel.toString().trim()));
+    }
+
     $("dropZone").addEventListener("touchstart", (e) => {
-      if (!pdfDoc || e.touches.length !== 2) return;
-      pinchStartDist = touchDist(e.touches[0], e.touches[1]);
-      pinchStartScale = scale;
-      pinchRatio = 1;
+      if (!pdfDoc) return;
+      if (e.touches.length >= 2) {
+        gestureUsedMultiTouch = true;
+        swipeTracking = false;
+        if (e.touches.length === 2) {
+          pinchStartDist = touchDist(e.touches[0], e.touches[1]);
+          pinchStartScale = scale;
+          pinchRatio = 1;
+        }
+        return;
+      }
+      if (e.touches.length === 1) {
+        gestureUsedMultiTouch = false;
+        const t = e.touches[0];
+        swipeStartX = t.clientX;
+        swipeStartY = t.clientY;
+        swipeStartTime = Date.now();
+        swipeStartScrollLeft = $("dropZone").scrollLeft;
+
+        const onInteractive = !!e.target.closest(".field-box, .page-bar, input, button, select");
+        swipeTracking = !sigMode && !onInteractive && !hasActiveTextSelection();
+      }
     }, { passive: true });
 
     $("dropZone").addEventListener("touchmove", (e) => {
@@ -1471,15 +1499,58 @@
       $("pageWrap").style.transform = `scale(${targetScale / scale})`;
     }, { passive: false });
 
-    $("dropZone").addEventListener("touchend", () => {
-      if (!pdfDoc || !pinchStartDist) return;
-      const newScale = clampScale(pinchStartScale * pinchRatio);
+    $("dropZone").addEventListener("touchend", (e) => {
+      if (!pdfDoc) return;
+      if (pinchStartDist && e.touches.length < 2) {
+        const newScale = clampScale(pinchStartScale * pinchRatio);
+        pinchStartDist = 0;
+        $("pageWrap").style.transform = "";
+        if (newScale !== scale) {
+          scale = newScale;
+          renderPage();
+        }
+        return;
+      }
+
+      if (swipeTracking && !gestureUsedMultiTouch && e.touches.length === 0 && e.changedTouches.length === 1) {
+        swipeTracking = false;
+        if (hasActiveTextSelection()) return;
+
+        const t = e.changedTouches[0];
+        const dx = t.clientX - swipeStartX;
+        const dy = t.clientY - swipeStartY;
+        const dt = Date.now() - swipeStartTime;
+
+        const isHorizontalSwipe = dt < 650 && Math.abs(dx) >= 65 && Math.abs(dx) > Math.abs(dy) * 1.5;
+        if (!isHorizontalSwipe) return;
+
+        const dzEl = $("dropZone");
+        const canScrollH = dzEl.scrollWidth > dzEl.clientWidth + 6;
+        const atLeftEdge = swipeStartScrollLeft <= 8 && dzEl.scrollLeft <= 8;
+        const atRightEdge = (swipeStartScrollLeft + dzEl.clientWidth >= dzEl.scrollWidth - 8)
+          && (dzEl.scrollLeft + dzEl.clientWidth >= dzEl.scrollWidth - 8);
+
+        if (dx < 0 && (!canScrollH || atRightEdge) && pageNum < pdfDoc.numPages) {
+          lastTapTime = 0;
+          pageNum++;
+          dzEl.scrollTop = 0;
+          renderPage();
+          showPageBar();
+        } else if (dx > 0 && (!canScrollH || atLeftEdge) && pageNum > 1) {
+          lastTapTime = 0;
+          pageNum--;
+          dzEl.scrollTop = 0;
+          renderPage();
+          showPageBar();
+        }
+      }
+    }, { passive: true });
+
+    $("dropZone").addEventListener("touchcancel", () => {
+      swipeTracking = false;
+      gestureUsedMultiTouch = false;
       pinchStartDist = 0;
       $("pageWrap").style.transform = "";
-      if (newScale !== scale) {
-        scale = newScale;
-        renderPage();
-      }
     });
 
     function inspectAnnotationsAtPoint(clientX, clientY) {
@@ -1510,11 +1581,14 @@
       return false;
     }
 
-    let lastTapTime = 0, lastTapX = 0, lastTapY = 0;
+    // Double-tap tactile sur la page -> ajuster à la largeur (ignoré si glissement ou multi-touch)
     $("pageWrap").addEventListener("touchend", (e) => {
-      if (!pdfDoc || sigMode || pinchStartDist || e.changedTouches.length !== 1) return;
+      if (!pdfDoc || sigMode || pinchStartDist || gestureUsedMultiTouch || e.changedTouches.length !== 1) return;
       if (e.target.closest(".field-box")) return;
       const t = e.changedTouches[0];
+      const moveDist = Math.hypot(t.clientX - swipeStartX, t.clientY - swipeStartY);
+      if (moveDist > 20) return;
+
       const now = Date.now();
       const dist = Math.hypot(t.clientX - lastTapX, t.clientY - lastTapY);
       if (now - lastTapTime < 320 && dist < 35) {
