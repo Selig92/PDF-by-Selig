@@ -61,6 +61,8 @@
     button:disabled { opacity: .42; cursor: not-allowed; }
     button.primary, label.btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: var(--accent-ink); border: none; font-weight: 600; }
     button.active { border-color: var(--warn); background: rgba(245, 158, 11, 0.16); color: #fde68a; }
+    button.warn-btn { color: #fde68a; border-color: rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.14); font-weight: 600; }
+    button.warn-btn:hover:not(:disabled) { background: rgba(245, 158, 11, 0.26); border-color: rgba(245, 158, 11, 0.7); }
     button.danger { color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); background: rgba(239, 68, 68, 0.12); }
     button.danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.24); border-color: rgba(239, 68, 68, 0.55); }
 
@@ -257,7 +259,7 @@
     }
     .modal-backdrop.open { display: flex; }
     .modal {
-      width: min(420px, 92vw); background: var(--surface); border: 1px solid var(--border-strong);
+      width: min(440px, 92vw); background: var(--surface); border: 1px solid var(--border-strong);
       border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px;
     }
     .modal h3 { margin: 0; font-size: 15px; }
@@ -276,7 +278,8 @@
     <div class="brand"><span class="brand-icon">🤖</span>PDF by Selig</div>
 
     <div class="group">
-      <label class="btn primary">📂 Ouvrir PDF <input id="pdfInput" type="file" hidden /></label>
+      <button id="btnOpenPdf" class="primary" type="button">📂 Ouvrir PDF</button>
+      <input id="pdfInput" type="file" hidden />
       <button id="btnExport" class="primary" disabled>💾 Sauver PDF</button>
       <button id="btnClosePdf" disabled title="Fermer le PDF actif">✖ Fermer PDF</button>
     </div>
@@ -454,8 +457,10 @@
     <div class="modal">
       <h3 id="modalTitle">Nom du fichier PDF</h3>
       <input id="modalNameInput" type="text" value="document_selig" />
+      <div id="modalFolderHint" class="hint" style="display:none;">La sauvegarde s’ouvrira directement dans le dossier du fichier initial.</div>
       <div class="row">
         <button id="cancelModal" type="button">Annuler</button>
+        <button id="overwriteModal" type="button" class="warn-btn" style="display:none;">💾 Écraser l’original</button>
         <button id="confirmModal" class="primary" type="button">Enregistrer</button>
       </div>
     </div>
@@ -501,14 +506,16 @@
       setStatus("Erreur chargement CDN");
     }
 
-    let pdfBytes = null, pdfDoc = null, docKey = "", baseName = "document", pageNum = 1, scale = 1.25;
+    let pdfBytes = null, pdfDoc = null, currentFileHandle = null;
+    let docKey = "", baseName = "document", pageNum = 1, scale = 1.25;
     let sigMode = false, pendingSig = null, compressLevel = "medium";
     let hasUnsavedChanges = false, hasEmbeddedSelig = false;
     let highlights = [], comments = [], customBookmarks = [], signatures = [];
     let fieldWidgets = [], fieldValues = {}, focusedFieldKey = "";
     let selectedHlId = "", editingHlId = "", activeCommentId = "";
     let insertedBytes = null, insertSourceBytes = null, insertSourceName = "";
-    let modalAction = null, commentModalAction = null, commentModalDelete = null;
+    let modalAction = null, modalOverwriteAction = null;
+    let commentModalAction = null, commentModalDelete = null;
     const mergeQueue = [];
 
     let searchQuery = "";
@@ -798,7 +805,8 @@
     }
 
     function closeCurrentPdf() {
-      pdfBytes = null; pdfDoc = null; docKey = ""; baseName = "document"; pageNum = 1;
+      pdfBytes = null; pdfDoc = null; currentFileHandle = null;
+      docKey = ""; baseName = "document"; pageNum = 1;
       sigMode = false; pendingSig = null; hasUnsavedChanges = false; hasEmbeddedSelig = false;
       highlights = []; comments = []; customBookmarks = []; signatures = [];
       fieldWidgets = []; fieldValues = {}; focusedFieldKey = "";
@@ -973,7 +981,11 @@
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") { e.preventDefault(); $("btnDrawer").click(); return; }
       if (e.key === "Escape") hideAnnoPopover();
       if ($("nameModal").classList.contains("open") || $("commentModal").classList.contains("open") || $("closeConfirmModal").classList.contains("open")) {
-        if (e.key === "Escape") $("closeConfirmModal").classList.remove("open");
+        if (e.key === "Escape") {
+          $("closeConfirmModal").classList.remove("open");
+          $("nameModal").classList.remove("open");
+          modalAction = null; modalOverwriteAction = null;
+        }
         return;
       }
       const tag = document.activeElement?.tagName;
@@ -1003,35 +1015,90 @@
       compressLevel = b.dataset.level;
     });
 
-    function openNameModal(title, defaultName, action) {
+    function openNameModal(title, defaultName, action, onOverwrite = null) {
       $("modalTitle").textContent = title;
       $("modalNameInput").value = defaultName;
       modalAction = action;
+      modalOverwriteAction = onOverwrite;
+      const canOverwrite = !!(onOverwrite && currentFileHandle);
+      $("overwriteModal").style.display = canOverwrite ? "inline-flex" : "none";
+      $("modalFolderHint").style.display = (canOverwrite || (currentFileHandle && title.includes("PDF"))) ? "block" : "none";
+      $("confirmModal").textContent = canOverwrite ? "📁 Enregistrer sous..." : "Enregistrer";
       $("nameModal").classList.add("open");
       $("modalNameInput").focus();
       $("modalNameInput").select();
     }
-    $("cancelModal").onclick = () => { $("nameModal").classList.remove("open"); modalAction = null; };
+    $("cancelModal").onclick = () => {
+      $("nameModal").classList.remove("open");
+      modalAction = null;
+      modalOverwriteAction = null;
+    };
     $("confirmModal").onclick = async () => {
       const name = ($("modalNameInput").value || "document_selig").replace(/\.pdf$/i, "").trim() || "document_selig";
       const act = modalAction;
       $("nameModal").classList.remove("open");
       modalAction = null;
+      modalOverwriteAction = null;
       if (act) await act(name);
     };
+    $("overwriteModal").onclick = async () => {
+      const act = modalOverwriteAction;
+      $("nameModal").classList.remove("open");
+      modalAction = null;
+      modalOverwriteAction = null;
+      if (act) await act();
+    };
+    $("modalNameInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); $("confirmModal").click(); }
+    });
+
+    async function overwriteCurrentFile(bytes) {
+      if (!currentFileHandle) return false;
+      try {
+        if (typeof currentFileHandle.queryPermission === "function") {
+          let perm = await currentFileHandle.queryPermission({ mode: "readwrite" });
+          if (perm !== "granted" && typeof currentFileHandle.requestPermission === "function") {
+            perm = await currentFileHandle.requestPermission({ mode: "readwrite" });
+          }
+          if (perm !== "granted") {
+            setStatus("Écriture refusée — utilise Enregistrer sous");
+            return false;
+          }
+        }
+        const writable = await currentFileHandle.createWritable();
+        await writable.write(bytes);
+        await writable.close();
+        return true;
+      } catch (err) {
+        console.error(err);
+        setStatus("Écrasement impossible — utilise Enregistrer sous");
+        return false;
+      }
+    }
 
     async function saveBytesWithPicker(bytes, suggestedName) {
       const fileName = `${suggestedName}.pdf`;
       if (window.showSaveFilePicker) {
+        const baseOpts = {
+          suggestedName: fileName,
+          types: [{ description: "Fichier PDF", accept: { "application/pdf": [".pdf"] } }]
+        };
         try {
-          const handle = await window.showSaveFilePicker({
-            suggestedName: fileName,
-            types: [{ description: "Fichier PDF", accept: { "application/pdf": [".pdf"] } }]
-          });
+          let handle;
+          if (currentFileHandle) {
+            try {
+              handle = await window.showSaveFilePicker({ ...baseOpts, startIn: currentFileHandle });
+            } catch (err) {
+              if (err?.name === "AbortError") return null;
+              handle = await window.showSaveFilePicker(baseOpts);
+            }
+          } else {
+            handle = await window.showSaveFilePicker(baseOpts);
+          }
           const writable = await handle.createWritable();
           await writable.write(bytes);
           await writable.close();
-          return fileName;
+          return handle.name || fileName;
         } catch (err) {
           if (err?.name === "AbortError") return null;
         }
@@ -1043,7 +1110,6 @@
       return fileName;
     }
 
-    // Lecture des annotations embarquées dans le PDF (si sauvegardé avec PDF by Selig)
     async function readEmbeddedSeligData(bytes) {
       if (!PDFDocument || !PDFName) return null;
       try {
@@ -1062,7 +1128,7 @@
       }
     }
 
-    async function loadFile(file, keepAnnotations = false, initialPage = 1) {
+    async function loadFile(file, keepAnnotations = false, initialPage = 1, fileHandle = null) {
       if (!file || !pdfjsLib) return;
       try {
         setStatus(`Chargement : ${file.name || "PDF"}...`);
@@ -1079,6 +1145,9 @@
           return setStatus("Fichier non reconnu comme PDF");
         }
 
+        if (!keepAnnotations) {
+          currentFileHandle = fileHandle || null;
+        }
         baseName = (file.name || "document").replace(/\.pdf$/i, "");
         pdfBytes = bytes;
         docKey = `${baseName}_${pdfBytes.byteLength}`;
@@ -1670,7 +1739,25 @@
     $("btnFitPage").onclick = fitPageToViewport;
     $("btnFitWidth").onclick = fitPageToWidth;
 
+    // Ouverture PDF via File System Access (ChromeOS Flex / Android Chrome) avec repli iPad/Safari
+    $("btnOpenPdf").onclick = async () => {
+      if (window.showOpenFilePicker) {
+        try {
+          const [handle] = await window.showOpenFilePicker({
+            multiple: false,
+            types: [{ description: "Fichier PDF", accept: { "application/pdf": [".pdf"] } }]
+          });
+          const file = await handle.getFile();
+          await loadFile(file, false, 1, handle);
+          return;
+        } catch (err) {
+          if (err?.name === "AbortError") return;
+        }
+      }
+      $("pdfInput").click();
+    };
     $("pdfInput").onchange = (e) => { loadFile(e.target.files?.[0]); e.target.value = ""; };
+
     $("prevPage").onclick = () => { pageNum--; renderPage(); showPageBar(); };
     $("nextPage").onclick = () => { pageNum++; renderPage(); showPageBar(); };
     $("pageInput").onchange = (e) => { pageNum = Number(e.target.value) || 1; renderPage(); showPageBar(); };
@@ -1934,7 +2021,6 @@
       if (saved) setStatus(`Compressé : ${saved}`);
     };
 
-    // Écriture des annotations (métadonnées Selig + annotations PDF standard) dans le document exporté
     function embedAnnotationsIntoPdf(doc) {
       const payload = JSON.stringify({ highlights, comments, customBookmarks });
       doc.catalog.set(PDFName.of("SeligAnnotations"), PDFString.of(encodeUtf8Base64(payload)));
@@ -1949,7 +2035,6 @@
         return annots;
       };
 
-      // Nettoyer les anciennes annotations générées par PDF by Selig
       for (const page of pages) {
         const existing = page.node.lookup(PDFName.of("Annots"));
         if (existing instanceof PDFArray) {
@@ -1963,7 +2048,6 @@
         }
       }
 
-      // Ajouter les surlignages comme annotations PDF standard (/Highlight)
       for (const hl of highlights) {
         const page = pages[hl.page - 1];
         if (!page || !hl.rects?.length) continue;
@@ -1991,7 +2075,6 @@
         }
       }
 
-      // Ajouter les commentaires comme notes PDF standard (/Text)
       for (const c of comments) {
         const page = pages[c.page - 1];
         if (!page || !c.rects?.length) continue;
@@ -2043,11 +2126,29 @@
       }
 
       embedAnnotationsIntoPdf(doc);
+      const outBytes = await doc.save();
 
-      openNameModal("Enregistrer le PDF", `${baseName}_annote`, async (name) => {
-        const saved = await saveBytesWithPicker(await doc.save(), name);
-        if (saved) { hasUnsavedChanges = false; setStatus(`Enregistré : ${saved}`); }
-      });
+      openNameModal(
+        "Enregistrer le PDF",
+        `${baseName}_annote`,
+        async (name) => {
+          const saved = await saveBytesWithPicker(outBytes, name);
+          if (saved) { hasUnsavedChanges = false; setStatus(`Enregistré : ${saved}`); }
+        },
+        async () => {
+          const ok = await overwriteCurrentFile(outBytes);
+          if (ok) {
+            pdfBytes = outBytes;
+            signatures = [];
+            hasEmbeddedSelig = true;
+            hasUnsavedChanges = false;
+            pdfDoc = await pdfjsLib.getDocument({ data: pdfBytes.slice() }).promise;
+            await inspectFormFields();
+            await renderPage();
+            setStatus(`Original écrasé : ${currentFileHandle?.name || baseName + ".pdf"}`);
+          }
+        }
+      );
     };
 
     $("btnImg").onclick = () => {
@@ -2097,7 +2198,21 @@
     const dz = $("dropZone");
     dz.ondragover = (e) => { e.preventDefault(); dz.classList.add("dragover"); };
     dz.ondragleave = () => dz.classList.remove("dragover");
-    dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove("dragover"); loadFile(e.dataTransfer.files?.[0]); };
+    dz.ondrop = async (e) => {
+      e.preventDefault();
+      dz.classList.remove("dragover");
+      const item = e.dataTransfer.items?.[0];
+      if (item && typeof item.getAsFileSystemHandle === "function") {
+        try {
+          const handle = await item.getAsFileSystemHandle();
+          if (handle && handle.kind === "file") {
+            const file = await handle.getFile();
+            return loadFile(file, false, 1, handle);
+          }
+        } catch {}
+      }
+      loadFile(e.dataTransfer.files?.[0]);
+    };
   </script>
 </body>
 </html>
