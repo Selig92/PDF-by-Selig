@@ -170,7 +170,6 @@
     }
     .comment-line.active { border-bottom-color: #f59e0b; background: rgba(245, 158, 11, 0.28); }
 
-    /* Couche texte toujours sélectionnable (sauf en mode pose de signature) */
     .textLayer {
       position: absolute; inset: 0; overflow: hidden; opacity: 1; line-height: 1;
       z-index: 4;
@@ -188,7 +187,6 @@
     }
     .textLayer ::selection { background: rgba(56, 189, 248, 0.35); }
 
-    /* Formulaire au-dessus de la couche texte pour cliquer directement les cases */
     .form-layer { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
     .field-box {
       position: absolute; border: 1px dashed rgba(2, 132, 199, 0.55);
@@ -210,7 +208,6 @@
       transform: translate(-50%, -50%); pointer-events: none;
     }
 
-    /* Barre flottante universelle dès qu'un texte est sélectionné */
     .sel-action-bar {
       position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
       z-index: 65; display: none; align-items: center; gap: 8px;
@@ -230,7 +227,6 @@
     }
     .sel-action-bar .color-dot:hover { transform: scale(1.12); border-color: #fff; }
 
-    /* Info-bulle interactive au clic/tap sur un surlignage ou un commentaire */
     .anno-popover {
       position: fixed; z-index: 68; display: none; flex-direction: column; gap: 8px;
       min-width: 210px; max-width: 320px; padding: 10px 12px;
@@ -494,11 +490,11 @@
     const tooltip = $("tooltip");
     const annoPopover = $("annoPopover");
 
-    let pdfjsLib = null, PDFDocument = null;
+    let pdfjsLib = null, PDFDocument = null, PDFName = null, PDFString = null, PDFArray = null, PDFHexString = null;
     try {
       pdfjsLib = await import("https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.min.mjs");
       pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.worker.min.mjs";
-      ({ PDFDocument } = await import("https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm"));
+      ({ PDFDocument, PDFName, PDFString, PDFArray, PDFHexString } = await import("https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm"));
       setStatus("Prêt — glisse un PDF");
     } catch (e) {
       console.error(e);
@@ -507,7 +503,7 @@
 
     let pdfBytes = null, pdfDoc = null, docKey = "", baseName = "document", pageNum = 1, scale = 1.25;
     let sigMode = false, pendingSig = null, compressLevel = "medium";
-    let hasUnsavedChanges = false;
+    let hasUnsavedChanges = false, hasEmbeddedSelig = false;
     let highlights = [], comments = [], customBookmarks = [], signatures = [];
     let fieldWidgets = [], fieldValues = {}, focusedFieldKey = "";
     let selectedHlId = "", editingHlId = "", activeCommentId = "";
@@ -522,9 +518,7 @@
 
     let pageBarTimer = null;
     let tooltipTouchTimer = null;
-
-    // Sélection active (compatible iPad / smartphone + ordinateur)
-    let pendingSelection = null; // { text, rects, page }
+    let pendingSelection = null;
 
     const DOC_BUTTON_IDS = [
       "prevPage","nextPage","pageInput","zoomOut","zoomSelect","zoomIn","btnFitPage","btnFitWidth",
@@ -539,6 +533,26 @@
     };
 
     const clampScale = (v) => Math.min(3.5, Math.max(0.3, Math.round(v * 100) / 100));
+
+    function encodeUtf8Base64(str) {
+      const bytes = new TextEncoder().encode(str);
+      let bin = "";
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+
+    function decodeUtf8Base64(b64) {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder().decode(bytes);
+    }
+
+    function rgbaToPdfRgb(rgba) {
+      const m = String(rgba || "").match(/(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+      if (!m) return [0.98, 0.80, 0.08];
+      return [Number(m[1]) / 255, Number(m[2]) / 255, Number(m[3]) / 255];
+    }
 
     function hasPdfHeader(bytes) {
       if (!bytes || bytes.byteLength < 5) return false;
@@ -785,7 +799,7 @@
 
     function closeCurrentPdf() {
       pdfBytes = null; pdfDoc = null; docKey = ""; baseName = "document"; pageNum = 1;
-      sigMode = false; pendingSig = null; hasUnsavedChanges = false;
+      sigMode = false; pendingSig = null; hasUnsavedChanges = false; hasEmbeddedSelig = false;
       highlights = []; comments = []; customBookmarks = []; signatures = [];
       fieldWidgets = []; fieldValues = {}; focusedFieldKey = "";
       selectedHlId = ""; editingHlId = ""; activeCommentId = ""; insertedBytes = null;
@@ -1029,6 +1043,25 @@
       return fileName;
     }
 
+    // Lecture des annotations embarquées dans le PDF (si sauvegardé avec PDF by Selig)
+    async function readEmbeddedSeligData(bytes) {
+      if (!PDFDocument || !PDFName) return null;
+      try {
+        const libDoc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+        const raw = libDoc.catalog.get(PDFName.of("SeligAnnotations"));
+        if (!raw || typeof raw.decodeText !== "function") return null;
+        const json = decodeUtf8Base64(raw.decodeText());
+        const parsed = JSON.parse(json);
+        return {
+          highlights: Array.isArray(parsed.highlights) ? parsed.highlights : [],
+          comments: Array.isArray(parsed.comments) ? parsed.comments : [],
+          customBookmarks: Array.isArray(parsed.customBookmarks) ? parsed.customBookmarks : []
+        };
+      } catch {
+        return null;
+      }
+    }
+
     async function loadFile(file, keepAnnotations = false, initialPage = 1) {
       if (!file || !pdfjsLib) return;
       try {
@@ -1058,11 +1091,20 @@
         hideSelectionActionBar();
         hideAnnoPopover();
 
+        const embedded = await readEmbeddedSeligData(pdfBytes);
+        hasEmbeddedSelig = !!embedded;
+
         if (!keepAnnotations) {
-          const savedAnno = JSON.parse(localStorage.getItem(`selig_anno_${docKey}`) || "{}");
-          highlights = savedAnno.highlights || [];
-          comments = savedAnno.comments || [];
-          customBookmarks = JSON.parse(localStorage.getItem(`selig_bm_${docKey}`) || "[]");
+          if (embedded) {
+            highlights = embedded.highlights;
+            comments = embedded.comments;
+            customBookmarks = embedded.customBookmarks;
+          } else {
+            const savedAnno = JSON.parse(localStorage.getItem(`selig_anno_${docKey}`) || "{}");
+            highlights = savedAnno.highlights || [];
+            comments = savedAnno.comments || [];
+            customBookmarks = JSON.parse(localStorage.getItem(`selig_bm_${docKey}`) || "[]");
+          }
           hasUnsavedChanges = false;
         }
 
@@ -1099,7 +1141,11 @@
       $("pageWrap").style.width = `${canvas.width}px`;
       $("pageWrap").style.height = `${canvas.height}px`;
       $("pageWrap").style.transform = "";
-      await page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
+      await page.render({
+        canvasContext: canvas.getContext("2d"),
+        viewport: vp,
+        annotationMode: hasEmbeddedSelig ? 0 : 1
+      }).promise;
 
       const tl = $("textLayer");
       tl.innerHTML = "";
@@ -1317,7 +1363,6 @@
       }
     });
 
-    // Détection d'un clic/tap sur un surlignage ou un commentaire
     function inspectAnnotationsAtPoint(clientX, clientY) {
       const r = $("pageWrap").getBoundingClientRect();
       if (!r.width || !r.height) return false;
@@ -1346,7 +1391,6 @@
       return false;
     }
 
-    // Double-tap tactile (iPad / smartphone) -> ajuster à la largeur
     let lastTapTime = 0, lastTapX = 0, lastTapY = 0;
     $("pageWrap").addEventListener("touchend", (e) => {
       if (!pdfDoc || sigMode || pinchStartDist || e.changedTouches.length !== 1) return;
@@ -1576,7 +1620,6 @@
     }
     $("commentSearch").oninput = renderCommentList;
 
-    // Écoute universelle de la sélection de texte (iPad + ordinateur) sans casser le menu natif
     let selChangeTimer = null;
     document.addEventListener("selectionchange", () => {
       if (!pdfDoc || sigMode) return;
@@ -1599,7 +1642,6 @@
       }, 100);
     });
 
-    // Actions de la barre flottante (compatibles tactile iPadOS + souris)
     document.querySelectorAll("#selActionBar .color-dot").forEach((btn) => {
       const colorVal = btn.dataset.hlColor;
       btn.addEventListener("mousedown", (e) => e.preventDefault());
@@ -1641,7 +1683,6 @@
     };
     $("btnSig").onclick = () => { sigMode = !sigMode; $("btnSig").classList.toggle("active", sigMode); setCursorMode(); };
 
-    // Clic simple sur la page : affiche la barre de pagination + ouvre l'info-bulle si clic sur surlignage/commentaire
     $("pageWrap").onclick = (e) => {
       showPageBar();
       if (sigMode && pendingSig && pdfDoc) {
@@ -1893,6 +1934,87 @@
       if (saved) setStatus(`Compressé : ${saved}`);
     };
 
+    // Écriture des annotations (métadonnées Selig + annotations PDF standard) dans le document exporté
+    function embedAnnotationsIntoPdf(doc) {
+      const payload = JSON.stringify({ highlights, comments, customBookmarks });
+      doc.catalog.set(PDFName.of("SeligAnnotations"), PDFString.of(encodeUtf8Base64(payload)));
+
+      const pages = doc.getPages();
+      const getOrCreateAnnots = (page) => {
+        let annots = page.node.lookup(PDFName.of("Annots"));
+        if (!(annots instanceof PDFArray)) {
+          annots = doc.context.obj([]);
+          page.node.set(PDFName.of("Annots"), annots);
+        }
+        return annots;
+      };
+
+      // Nettoyer les anciennes annotations générées par PDF by Selig
+      for (const page of pages) {
+        const existing = page.node.lookup(PDFName.of("Annots"));
+        if (existing instanceof PDFArray) {
+          for (let i = existing.size() - 1; i >= 0; i--) {
+            const ref = existing.get(i);
+            const dict = doc.context.lookup(ref);
+            if (dict && typeof dict.get === "function" && dict.get(PDFName.of("SeligManaged"))) {
+              existing.remove(i);
+            }
+          }
+        }
+      }
+
+      // Ajouter les surlignages comme annotations PDF standard (/Highlight)
+      for (const hl of highlights) {
+        const page = pages[hl.page - 1];
+        if (!page || !hl.rects?.length) continue;
+        const { width, height } = page.getSize();
+        const annots = getOrCreateAnnots(page);
+        const rgbArr = rgbaToPdfRgb(hl.color);
+        for (const r of hl.rects) {
+          const x1 = r.x * width;
+          const x2 = (r.x + r.w) * width;
+          const yTop = height - r.y * height;
+          const yBot = height - (r.y + r.h) * height;
+          const dict = doc.context.obj({
+            Type: PDFName.of("Annot"),
+            Subtype: PDFName.of("Highlight"),
+            Rect: [x1, yBot, x2, yTop],
+            QuadPoints: [x1, yTop, x2, yTop, x1, yBot, x2, yBot],
+            C: rgbArr,
+            CA: 0.45,
+            T: PDFHexString.fromText("PDF by Selig"),
+            Contents: PDFHexString.fromText(hl.label || "Surlignage"),
+            F: 4,
+            SeligManaged: PDFName.of("Yes")
+          });
+          annots.push(doc.context.register(dict));
+        }
+      }
+
+      // Ajouter les commentaires comme notes PDF standard (/Text)
+      for (const c of comments) {
+        const page = pages[c.page - 1];
+        if (!page || !c.rects?.length) continue;
+        const { width, height } = page.getSize();
+        const annots = getOrCreateAnnots(page);
+        const r = c.rects[0];
+        const x = Math.min(width - 20, Math.max(4, (r.x + r.w) * width));
+        const y = Math.min(height - 20, Math.max(4, height - r.y * height - 18));
+        const dict = doc.context.obj({
+          Type: PDFName.of("Annot"),
+          Subtype: PDFName.of("Text"),
+          Rect: [x, y, x + 18, y + 18],
+          C: [0.96, 0.62, 0.04],
+          Name: PDFName.of("Comment"),
+          T: PDFHexString.fromText("PDF by Selig"),
+          Contents: PDFHexString.fromText(c.text || ""),
+          F: 4,
+          SeligManaged: PDFName.of("Yes")
+        });
+        annots.push(doc.context.register(dict));
+      }
+    }
+
     $("btnExport").onclick = async () => {
       const doc = await PDFDocument.load(pdfBytes);
       try {
@@ -1912,13 +2034,17 @@
         }
         form.flatten();
       } catch {}
+
       for (const s of signatures) {
         const p = doc.getPage(s.page - 1), { width, height } = p.getSize();
         const img = s.mime === "image/png" ? await doc.embedPng(s.bytes) : await doc.embedJpg(s.bytes);
         const w = width * s.w, h = (img.height / img.width) * w;
         p.drawImage(img, { x: s.x * width - w / 2, y: height - s.y * height - h / 2, width: w, height: h });
       }
-      openNameModal("Enregistrer le PDF", `${baseName}_rempli_signe`, async (name) => {
+
+      embedAnnotationsIntoPdf(doc);
+
+      openNameModal("Enregistrer le PDF", `${baseName}_annote`, async (name) => {
         const saved = await saveBytesWithPicker(await doc.save(), name);
         if (saved) { hasUnsavedChanges = false; setStatus(`Enregistré : ${saved}`); }
       });
