@@ -57,6 +57,7 @@
       font-family: inherit;
     }
     input[type="number"], input[type="search"], input[type="text"], textarea { cursor: text; }
+    input[type="color"] { padding: 2px; width: 32px; height: 28px; border-radius: 6px; flex: none; }
     button:hover:not(:disabled), label.btn:hover, select:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--border-strong); }
     button:disabled { opacity: .42; cursor: not-allowed; }
     button.primary, label.btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: var(--accent-ink); border: none; font-weight: 600; }
@@ -118,8 +119,15 @@
     .hint { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
 
     .stepper { display: inline-flex; align-items: center; gap: 4px; flex: none !important; }
-    .stepper button { width: 30px; padding: 6px 0; text-align: center; font-weight: 700; flex: none; }
-    .stepper input[type="number"] { width: 58px; text-align: center; padding: 6px 4px; flex: none; }
+    .stepper button { width: 28px; padding: 5px 0; text-align: center; font-weight: 700; flex: none; }
+    .stepper input[type="number"] { width: 52px; text-align: center; padding: 5px 4px; flex: none; }
+
+    .ft-swatches { display: inline-flex; align-items: center; gap: 5px; flex: none !important; }
+    .ft-swatch {
+      width: 22px; height: 22px; padding: 0; border-radius: 999px;
+      border: 2px solid rgba(255, 255, 255, 0.35); flex: none;
+    }
+    .ft-swatch.active { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35); }
 
     .preset-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
     .preset-btn.selected { border-color: var(--accent); background: rgba(56, 189, 248, 0.18); color: #e0f2fe; }
@@ -209,30 +217,78 @@
       z-index: 6;
     }
 
+    /* Couche des champs de texte libre et croix */
+    .free-text-layer { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+    .ft-box {
+      position: absolute; pointer-events: auto;
+      font-family: Helvetica, Arial, sans-serif;
+      line-height: 1.2; padding: 0; margin: 0;
+      border-radius: 2px;
+      outline: 1px dashed rgba(2, 132, 199, 0.45);
+      background: rgba(56, 189, 248, 0.05);
+      min-width: 14px; min-height: 14px;
+    }
+    .ft-box:hover { outline-color: rgba(2, 132, 199, 0.85); background: rgba(56, 189, 248, 0.1); }
+    .ft-box.selected {
+      outline: 1.5px solid #0284c7;
+      background: rgba(56, 189, 248, 0.14);
+      z-index: 8;
+    }
+    .ft-box.is-check { cursor: move; touch-action: none; user-select: none; -webkit-user-select: none; }
+    .ft-content {
+      outline: none; white-space: pre; min-width: 14px; min-height: 1em;
+      cursor: text;
+      -webkit-user-select: text; user-select: text;
+    }
+    .ft-box.is-check .ft-content { cursor: move; -webkit-user-select: none; user-select: none; }
+    .ft-content:empty::before {
+      content: "Saisir..."; color: rgba(100, 116, 139, 0.65); font-style: italic; font-weight: 400;
+    }
+    .ft-controls {
+      position: absolute; top: -24px; left: -2px;
+      display: none; align-items: center; gap: 3px;
+      z-index: 10;
+    }
+    .ft-box.selected .ft-controls, .ft-box:hover .ft-controls { display: inline-flex; }
+    .ft-handle, .ft-del {
+      height: 20px; min-width: 22px; padding: 0 5px;
+      border-radius: 5px; border: 1px solid rgba(148, 163, 184, 0.45);
+      background: rgba(15, 23, 42, 0.94); color: #f8fafc;
+      font-size: 11px; line-height: 1; display: inline-flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+    }
+    .ft-handle { cursor: move; touch-action: none; color: var(--accent); }
+    .ft-del { cursor: pointer; color: #fca5a5; }
+    .ft-del:hover { background: rgba(239, 68, 68, 0.35); }
+
     .sig-box {
       position: absolute; z-index: 7; border: 2px dashed #0284c7; background: rgba(2, 132, 199, 0.14);
       color: #0f172a; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 4px;
       transform: translate(-50%, -50%); pointer-events: none;
     }
 
-    .sel-action-bar {
+    .sel-action-bar, .ft-bar {
       position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
-      z-index: 65; display: none; align-items: center; gap: 8px;
+      z-index: 65; display: none; align-items: center; gap: 7px; flex-wrap: wrap; justify-content: center;
+      max-width: 96vw;
       padding: 7px 12px; border-radius: 999px;
       background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(12px);
       border: 1px solid var(--border-strong);
       box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
     }
-    .sel-action-bar.visible { display: inline-flex; }
-    .sel-action-bar .sep { width: 1px; height: 22px; background: var(--border-strong); }
-    .sel-action-bar button { border-radius: 999px; padding: 7px 12px; font-size: 13px; }
-    .sel-action-bar .color-dot {
-      width: 28px; height: 28px; padding: 0; border-radius: 999px;
+    .sel-action-bar.visible, .ft-bar.visible { display: inline-flex; }
+    .sel-action-bar .sep, .ft-bar .sep { width: 1px; height: 22px; background: var(--border-strong); }
+    .sel-action-bar button, .ft-bar button { border-radius: 999px; padding: 6px 11px; font-size: 12.5px; }
+    .sel-action-bar .color-dot, .ft-bar .color-dot {
+      width: 24px; height: 24px; padding: 0; border-radius: 999px;
       border: 2px solid rgba(255, 255, 255, 0.55);
       display: inline-flex; align-items: center; justify-content: center;
       transition: transform .12s;
     }
-    .sel-action-bar .color-dot:hover { transform: scale(1.12); border-color: #fff; }
+    .sel-action-bar .color-dot:hover, .ft-bar .color-dot:hover { transform: scale(1.12); border-color: #fff; }
+    .ft-bar .color-dot.active { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.45); }
+    .ft-bar-label { font-size: 12px; color: #fde68a; font-weight: 600; padding: 0 4px; }
+    .ft-bar-size { font-size: 12px; color: var(--text); min-width: 36px; text-align: center; font-variant-numeric: tabular-nums; }
 
     .anno-popover {
       position: fixed; z-index: 68; display: none; flex-direction: column; gap: 8px;
@@ -272,9 +328,10 @@
     .modal textarea { width: 100%; min-height: 90px; resize: vertical; }
 
     @media print {
-      header, .drawer-wrap, aside, .tooltip, .empty-state, .modal-backdrop, .textLayer, .page-bar, .field-box, .search-layer, .sel-action-bar, .anno-popover { display: none !important; }
+      header, .drawer-wrap, aside, .tooltip, .empty-state, .modal-backdrop, .textLayer, .page-bar, .field-box, .search-layer, .sel-action-bar, .ft-bar, .anno-popover, .ft-controls { display: none !important; }
       main { padding: 0; overflow: visible; background: none; }
       .page-wrap { box-shadow: none; transform: none !important; }
+      .ft-box { outline: none !important; background: transparent !important; }
     }
   </style>
 </head>
@@ -404,6 +461,30 @@
 
         <div id="tab-form" class="tab-panel">
           <section class="card">
+            <strong>✏️ Texte libre & cases</strong>
+            <div class="row">
+              <button id="btnAddFreeText" type="button" disabled title="Cliquer sur la page pour poser un champ de texte libre">✏️ Texte</button>
+              <button id="btnAddCheck" type="button" disabled title="Cliquer sur la page pour poser une croix (X)">☑️ Croix (X)</button>
+            </div>
+            <div class="row" style="justify-content:space-between;">
+              <div class="stepper" title="Taille de la police (pt)">
+                <button id="ftSizeDec" type="button">−</button>
+                <input id="ftSize" type="number" min="6" max="48" value="12" />
+                <button id="ftSizeInc" type="button">+</button>
+              </div>
+              <button id="ftBold" type="button" title="Gras" style="flex:none;width:32px;font-weight:800;">B</button>
+              <div class="ft-swatches">
+                <button type="button" class="ft-swatch" data-ft-color="#111827" title="Noir" style="background:#111827;"></button>
+                <button type="button" class="ft-swatch active" data-ft-color="#1d4ed8" title="Bleu stylo" style="background:#1d4ed8;"></button>
+                <button type="button" class="ft-swatch" data-ft-color="#dc2626" title="Rouge" style="background:#dc2626;"></button>
+                <input id="ftColor" type="color" value="#1d4ed8" title="Autre couleur" />
+              </div>
+            </div>
+            <div class="hint">Clique sur la page pour poser. Déplace avec <strong>✥</strong>. Les textes seront gravés au clic sur <strong>💾 Sauver PDF</strong>.</div>
+            <div id="freeTextList"></div>
+          </section>
+
+          <section class="card">
             <strong>✍️ Signature</strong>
             <input id="sigInput" type="file" accept="image/png,image/jpeg" />
             <button id="btnSig" disabled>✍️ Poser sur le PDF</button>
@@ -439,6 +520,7 @@
         <div id="annoLayer" class="anno-layer"></div>
         <div id="textLayer" class="textLayer"></div>
         <div id="formLayer" class="form-layer"></div>
+        <div id="freeTextLayer" class="free-text-layer"></div>
       </div>
     </main>
 
@@ -467,6 +549,23 @@
     <span class="sep"></span>
     <button id="btnSelComment" class="primary" type="button">💬 Commenter</button>
     <button id="btnCancelSelection" type="button" title="Fermer">×</button>
+  </div>
+
+  <div id="ftBar" class="ft-bar">
+    <span id="ftBarLabel" class="ft-bar-label">✏️ Texte</span>
+    <span class="sep"></span>
+    <button id="ftBarSizeDec" type="button" title="Réduire la police">A−</button>
+    <span id="ftBarSizeVal" class="ft-bar-size">12 pt</span>
+    <button id="ftBarSizeInc" type="button" title="Agrandir la police">A+</button>
+    <button id="ftBarBold" type="button" title="Gras" style="font-weight:800;">B</button>
+    <span class="sep"></span>
+    <button class="color-dot" type="button" data-ft-bar-color="#111827" title="Noir" style="background:#111827;"></button>
+    <button class="color-dot active" type="button" data-ft-bar-color="#1d4ed8" title="Bleu stylo" style="background:#1d4ed8;"></button>
+    <button class="color-dot" type="button" data-ft-bar-color="#dc2626" title="Rouge" style="background:#dc2626;"></button>
+    <input id="ftBarColor" type="color" value="#1d4ed8" title="Autre couleur" />
+    <span class="sep"></span>
+    <button id="ftBarDelete" type="button" class="danger" title="Supprimer ce champ" style="display:none;">🗑️</button>
+    <button id="ftBarDone" type="button" class="primary">✓ Terminer</button>
   </div>
 
   <div id="annoPopover" class="anno-popover"></div>
@@ -514,11 +613,12 @@
     const tooltip = $("tooltip");
     const annoPopover = $("annoPopover");
 
-    let pdfjsLib = null, PDFDocument = null, PDFName = null, PDFString = null, PDFArray = null, PDFHexString = null, JSZip = null;
+    let pdfjsLib = null, PDFDocument = null, PDFName = null, PDFString = null, PDFArray = null, PDFHexString = null;
+    let StandardFonts = null, rgb = null, JSZip = null;
     try {
       pdfjsLib = await import("https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.min.mjs");
       pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.worker.min.mjs";
-      ({ PDFDocument, PDFName, PDFString, PDFArray, PDFHexString } = await import("https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm"));
+      ({ PDFDocument, PDFName, PDFString, PDFArray, PDFHexString, StandardFonts, rgb } = await import("https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm"));
       try {
         const jszipMod = await import("https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm");
         JSZip = jszipMod.default || jszipMod;
@@ -535,8 +635,11 @@
     let docKey = "", baseName = "document", pageNum = 1, scale = 1.25;
     let pageCssWidth = 0, pageCssHeight = 0;
     let sigMode = false, pendingSig = null, compressLevel = "medium";
+    let freeTextMode = ""; // "" | "text" | "check"
+    let ftDefaultSize = 12, ftDefaultColor = "#1d4ed8", ftDefaultBold = false;
+    let selectedFtId = "";
     let hasUnsavedChanges = false, hasEmbeddedSelig = false;
-    let highlights = [], comments = [], customBookmarks = [], signatures = [];
+    let highlights = [], comments = [], customBookmarks = [], signatures = [], freeTexts = [];
     let fieldWidgets = [], fieldValues = {}, focusedFieldKey = "";
     let selectedHlId = "", editingHlId = "", activeCommentId = "";
     let insertedBytes = null, insertSourceBytes = null, insertSourceName = "";
@@ -556,7 +659,8 @@
     const DOC_BUTTON_IDS = [
       "prevPage","nextPage","pageInput","zoomOut","zoomSelect","zoomIn","btnFitPage","btnFitWidth",
       "btnSearch","btnAddBm","btnExtract","splitDec","splitChunkSize","splitInc","btnSplit",
-      "btnDeletePages","btnDeleteCurrent","btnCompress","btnImg","btnExport","btnClosePdf","btnPrint"
+      "btnDeletePages","btnDeleteCurrent","btnCompress","btnImg","btnExport","btnClosePdf","btnPrint",
+      "btnAddFreeText","btnAddCheck"
     ];
 
     const PRESETS = {
@@ -572,6 +676,7 @@
     };
 
     const clampScale = (v) => Math.min(3.5, Math.max(0.3, Math.round(v * 100) / 100));
+    const clampFtSize = (v) => Math.min(48, Math.max(6, Math.round(Number(v) || 12)));
 
     function getSplitChunkSize() {
       const raw = parseInt($("splitChunkSize").value, 10);
@@ -634,6 +739,34 @@
       const m = String(rgba || "").match(/(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
       if (!m) return [0.98, 0.80, 0.08];
       return [Number(m[1]) / 255, Number(m[2]) / 255, Number(m[3]) / 255];
+    }
+
+    function hexToPdfRgb(hex) {
+      const clean = String(hex || "#111827").replace("#", "");
+      if (clean.length !== 6) return rgb(0.07, 0.09, 0.15);
+      const r = parseInt(clean.slice(0, 2), 16) / 255;
+      const g = parseInt(clean.slice(2, 4), 16) / 255;
+      const b = parseInt(clean.slice(4, 6), 16) / 255;
+      return rgb(Number.isFinite(r) ? r : 0, Number.isFinite(g) ? g : 0, Number.isFinite(b) ? b : 0);
+    }
+
+    function sanitizeForWinAnsi(text, font) {
+      let s = String(text || "")
+        .replace(/[\u00A0\u202F\u2009]/g, " ")
+        .replace(/[’‘]/g, "'")
+        .replace(/[“”]/g, '"')
+        .replace(/[✓✔✗✘✕✖]/g, "X")
+        .replace(/…/g, "...");
+      try {
+        font.encodeText(s);
+        return s;
+      } catch {
+        let out = "";
+        for (const ch of s) {
+          try { font.encodeText(ch); out += ch; } catch { out += " "; }
+        }
+        return out;
+      }
     }
 
     function hasPdfHeader(bytes) {
@@ -850,7 +983,7 @@
 
     const saveLocal = () => {
       if (!docKey) return;
-      localStorage.setItem(`selig_anno_${docKey}`, JSON.stringify({ highlights, comments }));
+      localStorage.setItem(`selig_anno_${docKey}`, JSON.stringify({ highlights, comments, freeTexts }));
       localStorage.setItem(`selig_bm_${docKey}`, JSON.stringify(customBookmarks));
     };
 
@@ -858,15 +991,347 @@
 
     const setCursorMode = () => {
       const tl = $("textLayer");
-      if (sigMode) {
+      $("btnSig").classList.toggle("active", sigMode);
+      $("btnAddFreeText").classList.toggle("active", freeTextMode === "text");
+      $("btnAddCheck").classList.toggle("active", freeTextMode === "check");
+
+      if (sigMode || freeTextMode) {
         tl.classList.add("no-select");
-        $("pageWrap").style.cursor = "crosshair";
+        $("pageWrap").style.cursor = freeTextMode === "text" ? "text" : "crosshair";
         hideSelectionActionBar();
         hideAnnoPopover();
       } else {
         tl.classList.remove("no-select");
         $("pageWrap").style.cursor = "default";
       }
+      updateFreeTextBar();
+    };
+
+    // --- Gestion des champs de texte libre & croix ---
+    function getSelectedFreeText() {
+      return freeTexts.find(f => f.id === selectedFtId) || null;
+    }
+
+    function pruneEmptyFreeTexts(keepId = "") {
+      const before = freeTexts.length;
+      freeTexts = freeTexts.filter(f => f.id === keepId || f.kind === "check" || (f.text && f.text.trim() !== ""));
+      if (freeTexts.length !== before) {
+        if (selectedFtId && !freeTexts.some(f => f.id === selectedFtId)) selectedFtId = "";
+        saveLocal();
+      }
+    }
+
+    function syncFreeTextControlsUI() {
+      const active = getSelectedFreeText();
+      const curSize = active ? active.size : ftDefaultSize;
+      const curColor = active ? active.color : ftDefaultColor;
+      const curBold = active ? !!active.bold : ftDefaultBold;
+
+      $("ftSize").value = curSize;
+      $("ftColor").value = curColor;
+      $("ftBold").classList.toggle("active", curBold);
+      document.querySelectorAll(".ft-swatch").forEach(b => {
+        b.classList.toggle("active", b.dataset.ftColor.toLowerCase() === curColor.toLowerCase());
+      });
+
+      $("ftBarSizeVal").textContent = `${curSize} pt`;
+      $("ftBarColor").value = curColor;
+      $("ftBarBold").classList.toggle("active", curBold);
+      document.querySelectorAll("#ftBar .color-dot").forEach(b => {
+        b.classList.toggle("active", b.dataset.ftBarColor.toLowerCase() === curColor.toLowerCase());
+      });
+    }
+
+    function updateFreeTextBar() {
+      const bar = $("ftBar");
+      const active = getSelectedFreeText();
+      if (!pdfDoc || (!freeTextMode && !active)) {
+        bar.classList.remove("visible");
+        syncFreeTextControlsUI();
+        return;
+      }
+      if (freeTextMode === "check") $("ftBarLabel").textContent = "☑️ Pose croix";
+      else if (freeTextMode === "text") $("ftBarLabel").textContent = "✏️ Pose texte";
+      else $("ftBarLabel").textContent = active?.kind === "check" ? "☑️ Croix" : "✏️ Texte";
+      $("ftBarDelete").style.display = active ? "inline-flex" : "none";
+      syncFreeTextControlsUI();
+      bar.classList.add("visible");
+    }
+
+    function applyFreeTextStyle({ size, color, bold }) {
+      const active = getSelectedFreeText();
+      if (size !== undefined) {
+        const s = clampFtSize(size);
+        ftDefaultSize = s;
+        if (active) active.size = s;
+      }
+      if (color !== undefined) {
+        ftDefaultColor = color;
+        if (active) active.color = color;
+      }
+      if (bold !== undefined) {
+        ftDefaultBold = !!bold;
+        if (active) active.bold = !!bold;
+      }
+      if (active) {
+        markDirty();
+        saveLocal();
+        const box = document.querySelector(`.ft-box[data-ft-id="${active.id}"]`);
+        if (box) {
+          box.style.fontSize = `${active.size * scale}px`;
+          box.style.color = active.color;
+          box.style.fontWeight = active.bold ? "700" : "400";
+        }
+        renderFreeTextList();
+      }
+      syncFreeTextControlsUI();
+    }
+
+    function deleteFreeTextById(id) {
+      freeTexts = freeTexts.filter(f => f.id !== id);
+      if (selectedFtId === id) selectedFtId = "";
+      markDirty();
+      saveLocal();
+      renderFreeTexts();
+      updateFreeTextBar();
+    }
+
+    function renderFreeTextList() {
+      const box = $("freeTextList");
+      if (!freeTexts.length) {
+        box.innerHTML = "";
+        return;
+      }
+      box.innerHTML = "";
+      const sorted = [...freeTexts].sort((a, b) => a.page - b.page);
+      for (const ft of sorted) {
+        const row = document.createElement("div");
+        row.className = "item" + (ft.id === selectedFtId ? " selected" : "");
+        const sw = document.createElement("span");
+        sw.className = "swatch";
+        sw.style.background = ft.color;
+
+        const lbl = document.createElement("span");
+        lbl.className = "bookmark";
+        const preview = (ft.text || "").replace(/\s+/g, " ").trim() || "(vide)";
+        lbl.textContent = `p.${ft.page} — ${ft.kind === "check" ? "☑️ " : ""}${preview}`;
+        lbl.title = lbl.textContent;
+        lbl.onclick = async () => {
+          selectedFtId = ft.id;
+          if (ft.page !== pageNum) {
+            pageNum = ft.page;
+            await renderPage();
+            showPageBar();
+          } else {
+            renderFreeTexts();
+          }
+          updateFreeTextBar();
+        };
+
+        const del = document.createElement("button");
+        del.textContent = "×";
+        del.title = "Supprimer";
+        del.onclick = (e) => { e.stopPropagation(); deleteFreeTextById(ft.id); };
+        row.append(sw, lbl, del);
+        box.appendChild(row);
+      }
+    }
+
+    function renderFreeTexts(focusId = "") {
+      const layer = $("freeTextLayer");
+      layer.innerHTML = "";
+      const w = pageCssWidth || $("pageWrap").clientWidth || 0;
+      const h = pageCssHeight || $("pageWrap").clientHeight || 0;
+      if (!w || !h) { renderFreeTextList(); return; }
+
+      for (const ft of freeTexts.filter(x => x.page === pageNum)) {
+        const box = document.createElement("div");
+        box.className = "ft-box"
+          + (ft.id === selectedFtId ? " selected" : "")
+          + (ft.kind === "check" ? " is-check" : "");
+        box.dataset.ftId = ft.id;
+        box.style.left = `${ft.x * w}px`;
+        box.style.top = `${ft.y * h}px`;
+        box.style.fontSize = `${ft.size * scale}px`;
+        box.style.color = ft.color;
+        box.style.fontWeight = ft.bold ? "700" : "400";
+
+        const controls = document.createElement("div");
+        controls.className = "ft-controls";
+
+        const handle = document.createElement("button");
+        handle.type = "button";
+        handle.className = "ft-handle";
+        handle.textContent = "✥";
+        handle.title = "Glisser pour déplacer";
+
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "ft-del";
+        del.textContent = "×";
+        del.title = "Supprimer";
+        del.addEventListener("pointerdown", (e) => e.stopPropagation());
+        del.onclick = (e) => { e.stopPropagation(); deleteFreeTextById(ft.id); };
+
+        controls.append(handle, del);
+
+        const content = document.createElement("div");
+        content.className = "ft-content";
+        content.textContent = ft.text;
+
+        if (ft.kind !== "check") {
+          content.contentEditable = "true";
+          content.spellcheck = false;
+          content.addEventListener("focus", () => {
+            if (selectedFtId !== ft.id) {
+              selectedFtId = ft.id;
+              document.querySelectorAll(".ft-box").forEach(el => el.classList.toggle("selected", el.dataset.ftId === ft.id));
+              renderFreeTextList();
+            }
+            updateFreeTextBar();
+          });
+          content.addEventListener("input", () => {
+            ft.text = content.innerText.replace(/\r\n/g, "\n").replace(/\n$/, "");
+            markDirty();
+            saveLocal();
+            renderFreeTextList();
+          });
+          content.addEventListener("paste", (e) => {
+            e.preventDefault();
+            const txt = (e.clipboardData || window.clipboardData).getData("text/plain");
+            if (document.queryCommandSupported?.("insertText")) {
+              document.execCommand("insertText", false, txt);
+            } else {
+              content.textContent += txt;
+              ft.text = content.innerText;
+              markDirty(); saveLocal(); renderFreeTextList();
+            }
+          });
+        }
+
+        // Glisser-déposer fluide (souris + tactile iPad/smartphone)
+        const startDrag = (e) => {
+          if (e.button !== undefined && e.button !== 0) return;
+          e.preventDefault();
+          e.stopPropagation();
+          selectedFtId = ft.id;
+          document.querySelectorAll(".ft-box").forEach(el => el.classList.toggle("selected", el.dataset.ftId === ft.id));
+          updateFreeTextBar();
+
+          const dragTarget = e.currentTarget;
+          if (dragTarget.setPointerCapture) {
+            try { dragTarget.setPointerCapture(e.pointerId); } catch {}
+          }
+          const startClientX = e.clientX;
+          const startClientY = e.clientY;
+          const startX = ft.x;
+          const startY = ft.y;
+
+          const onMove = (ev) => {
+            const curW = pageCssWidth || $("pageWrap").clientWidth || 1;
+            const curH = pageCssHeight || $("pageWrap").clientHeight || 1;
+            ft.x = Math.min(0.98, Math.max(0, startX + (ev.clientX - startClientX) / curW));
+            ft.y = Math.min(0.98, Math.max(0, startY + (ev.clientY - startClientY) / curH));
+            box.style.left = `${ft.x * curW}px`;
+            box.style.top = `${ft.y * curH}px`;
+          };
+
+          const onUp = () => {
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            window.removeEventListener("pointercancel", onUp);
+            markDirty();
+            saveLocal();
+          };
+
+          window.addEventListener("pointermove", onMove);
+          window.addEventListener("pointerup", onUp);
+          window.addEventListener("pointercancel", onUp);
+        };
+
+        handle.addEventListener("pointerdown", startDrag);
+        if (ft.kind === "check") {
+          content.addEventListener("pointerdown", startDrag);
+        }
+
+        box.addEventListener("click", (e) => {
+          e.stopPropagation();
+          showPageBar();
+          hideAnnoPopover();
+          selectedFtId = ft.id;
+          document.querySelectorAll(".ft-box").forEach(el => el.classList.toggle("selected", el.dataset.ftId === ft.id));
+          updateFreeTextBar();
+          renderFreeTextList();
+        });
+
+        box.append(controls, content);
+        layer.appendChild(box);
+
+        if (focusId && ft.id === focusId && ft.kind !== "check") {
+          setTimeout(() => {
+            content.focus();
+            const range = document.createRange();
+            range.selectNodeContents(content);
+            range.collapse(false);
+            const sel = window.getSelection();
+            sel?.removeAllRanges();
+            sel?.addRange(range);
+          }, 0);
+        }
+      }
+      renderFreeTextList();
+    }
+
+    // Boutons de pose & réglages Texte libre (tiroir + barre flottante)
+    $("btnAddFreeText").onclick = () => {
+      sigMode = false;
+      freeTextMode = freeTextMode === "text" ? "" : "text";
+      setCursorMode();
+      setStatus(freeTextMode ? "Mode texte libre — clique sur la page" : "Mode texte libre désactivé");
+    };
+    $("btnAddCheck").onclick = () => {
+      sigMode = false;
+      freeTextMode = freeTextMode === "check" ? "" : "check";
+      setCursorMode();
+      setStatus(freeTextMode ? "Mode croix (X) — clique sur les cases" : "Mode croix désactivé");
+    };
+
+    const preventFocusLoss = (el) => el.addEventListener("mousedown", (e) => e.preventDefault());
+    ["ftSizeDec","ftSizeInc","ftBold","ftBarSizeDec","ftBarSizeInc","ftBarBold","ftBarDelete","ftBarDone"].forEach(id => preventFocusLoss($(id)));
+    document.querySelectorAll(".ft-swatch, #ftBar .color-dot").forEach(preventFocusLoss);
+
+    $("ftSizeDec").onclick = $("ftBarSizeDec").onclick = () => {
+      const cur = getSelectedFreeText()?.size ?? ftDefaultSize;
+      applyFreeTextStyle({ size: cur - 1 });
+    };
+    $("ftSizeInc").onclick = $("ftBarSizeInc").onclick = () => {
+      const cur = getSelectedFreeText()?.size ?? ftDefaultSize;
+      applyFreeTextStyle({ size: cur + 1 });
+    };
+    $("ftSize").oninput = () => applyFreeTextStyle({ size: $("ftSize").value });
+    $("ftBold").onclick = $("ftBarBold").onclick = () => {
+      const cur = getSelectedFreeText() ? !!getSelectedFreeText().bold : ftDefaultBold;
+      applyFreeTextStyle({ bold: !cur });
+    };
+    document.querySelectorAll(".ft-swatch").forEach(b => {
+      b.onclick = () => applyFreeTextStyle({ color: b.dataset.ftColor });
+    });
+    document.querySelectorAll("#ftBar .color-dot").forEach(b => {
+      b.onclick = () => applyFreeTextStyle({ color: b.dataset.ftBarColor });
+    });
+    $("ftColor").oninput = (e) => applyFreeTextStyle({ color: e.target.value });
+    $("ftBarColor").oninput = (e) => applyFreeTextStyle({ color: e.target.value });
+    $("ftBarDelete").onclick = () => {
+      if (selectedFtId) deleteFreeTextById(selectedFtId);
+    };
+    $("ftBarDone").onclick = () => {
+      pruneEmptyFreeTexts();
+      freeTextMode = "";
+      selectedFtId = "";
+      if (document.activeElement?.isContentEditable) document.activeElement.blur();
+      setCursorMode();
+      renderFreeTexts();
+      setStatus("Édition texte terminée");
     };
 
     function clearSearch() {
@@ -882,8 +1347,9 @@
     function closeCurrentPdf() {
       pdfBytes = null; pdfDoc = null; currentFileHandle = null;
       docKey = ""; baseName = "document"; pageNum = 1; pageCssWidth = 0; pageCssHeight = 0;
-      sigMode = false; pendingSig = null; hasUnsavedChanges = false; hasEmbeddedSelig = false;
-      highlights = []; comments = []; customBookmarks = []; signatures = [];
+      sigMode = false; pendingSig = null; freeTextMode = ""; selectedFtId = "";
+      hasUnsavedChanges = false; hasEmbeddedSelig = false;
+      highlights = []; comments = []; customBookmarks = []; signatures = []; freeTexts = [];
       fieldWidgets = []; fieldValues = {}; focusedFieldKey = "";
       selectedHlId = ""; editingHlId = ""; activeCommentId = ""; insertedBytes = null;
       clearSearch();
@@ -894,7 +1360,7 @@
       DOC_BUTTON_IDS.forEach(id => $(id).disabled = true);
       $("btnSig").disabled = true;
       $("btnDownloadInserted").disabled = true;
-      $("btnSig").classList.remove("active");
+      setCursorMode();
       $("pageCount").textContent = "0";
       $("pageInput").value = "1";
       $("commentSearch").value = "";
@@ -903,10 +1369,12 @@
       updateSplitInfo();
       $("highlightList").innerHTML = "<span class='hint'>Aucun surlignage</span>";
       $("bookmarks").innerHTML = "";
+      $("freeTextList").innerHTML = "";
       $("formFields").innerHTML = "<span class='hint'>Aucun formulaire chargé</span>";
       $("commentList").innerHTML = "";
       $("annoLayer").innerHTML = "";
       $("formLayer").innerHTML = "";
+      $("freeTextLayer").innerHTML = "";
       $("textLayer").innerHTML = "";
       const ctx = $("pdfCanvas").getContext("2d");
       ctx.clearRect(0, 0, $("pdfCanvas").width, $("pdfCanvas").height);
@@ -1081,7 +1549,12 @@
 
     window.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") { e.preventDefault(); $("btnDrawer").click(); return; }
-      if (e.key === "Escape") hideAnnoPopover();
+      if (e.key === "Escape") {
+        hideAnnoPopover();
+        if (freeTextMode || selectedFtId) {
+          $("ftBarDone").click();
+        }
+      }
       if ($("nameModal").classList.contains("open") || $("commentModal").classList.contains("open") || $("closeConfirmModal").classList.contains("open")) {
         if (e.key === "Escape") {
           $("closeConfirmModal").classList.remove("open");
@@ -1090,8 +1563,14 @@
         }
         return;
       }
-      const tag = document.activeElement?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const activeEl = document.activeElement;
+      const tag = activeEl?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || activeEl?.isContentEditable) return;
+      if ((e.key === "Delete" || e.key === "Backspace") && selectedFtId) {
+        e.preventDefault();
+        deleteFreeTextById(selectedFtId);
+        return;
+      }
       if ((e.key === "Delete" || e.key === "Backspace") && selectedHlId) {
         highlights = highlights.filter(h => h.id !== selectedHlId);
         selectedHlId = "";
@@ -1252,6 +1731,8 @@
 
         if (!keepAnnotations) {
           currentFileHandle = fileHandle || null;
+          freeTextMode = "";
+          selectedFtId = "";
         }
         baseName = (file.name || "document").replace(/\.pdf$/i, "");
         pdfBytes = bytes;
@@ -1269,14 +1750,16 @@
         hasEmbeddedSelig = !!embedded;
 
         if (!keepAnnotations) {
+          const savedAnno = JSON.parse(localStorage.getItem(`selig_anno_${docKey}`) || "{}");
           if (embedded) {
             highlights = embedded.highlights;
             comments = embedded.comments;
             customBookmarks = embedded.customBookmarks;
+            freeTexts = Array.isArray(savedAnno.freeTexts) ? savedAnno.freeTexts : [];
           } else {
-            const savedAnno = JSON.parse(localStorage.getItem(`selig_anno_${docKey}`) || "{}");
             highlights = savedAnno.highlights || [];
             comments = savedAnno.comments || [];
+            freeTexts = Array.isArray(savedAnno.freeTexts) ? savedAnno.freeTexts : [];
             customBookmarks = JSON.parse(localStorage.getItem(`selig_bm_${docKey}`) || "[]");
           }
           hasUnsavedChanges = false;
@@ -1378,6 +1861,7 @@
       renderSearchHighlights();
       renderAnnotations();
       renderFormOverlay(vp);
+      renderFreeTexts();
       renderCommentList();
     }
 
@@ -1557,8 +2041,8 @@
         swipeStartTime = Date.now();
         swipeStartScrollLeft = $("dropZone").scrollLeft;
 
-        const onInteractive = !!e.target.closest(".field-box, .page-bar, input, button, select");
-        swipeTracking = !sigMode && !onInteractive && !hasActiveTextSelection();
+        const onInteractive = !!e.target.closest(".field-box, .ft-box, .page-bar, input, button, select");
+        swipeTracking = !sigMode && !freeTextMode && !onInteractive && !hasActiveTextSelection();
       }
     }, { passive: true });
 
@@ -1652,10 +2136,10 @@
       return false;
     }
 
-    // Double-tap tactile sur la page -> ajuster à la largeur (ignoré si glissement ou multi-touch)
+    // Double-tap tactile sur la page -> ajuster à la largeur (ignoré en pose texte/croix/signature ou sur champ)
     $("pageWrap").addEventListener("touchend", (e) => {
-      if (!pdfDoc || sigMode || pinchStartDist || gestureUsedMultiTouch || e.changedTouches.length !== 1) return;
-      if (e.target.closest(".field-box")) return;
+      if (!pdfDoc || sigMode || freeTextMode || pinchStartDist || gestureUsedMultiTouch || e.changedTouches.length !== 1) return;
+      if (e.target.closest(".field-box, .ft-box")) return;
       const t = e.changedTouches[0];
       const moveDist = Math.hypot(t.clientX - swipeStartX, t.clientY - swipeStartY);
       if (moveDist > 20) return;
@@ -1889,7 +2373,7 @@
 
     let selChangeTimer = null;
     document.addEventListener("selectionchange", () => {
-      if (!pdfDoc || sigMode) return;
+      if (!pdfDoc || sigMode || freeTextMode) return;
       clearTimeout(selChangeTimer);
       selChangeTimer = setTimeout(() => {
         const sel = window.getSelection();
@@ -1965,19 +2449,64 @@
       pendingSig = { mime: f.type, bytes: new Uint8Array(await f.arrayBuffer()) };
       $("btnSig").disabled = false; setStatus("Clique Poser puis sur la page");
     };
-    $("btnSig").onclick = () => { sigMode = !sigMode; $("btnSig").classList.toggle("active", sigMode); setCursorMode(); };
+    $("btnSig").onclick = () => {
+      freeTextMode = "";
+      sigMode = !sigMode;
+      setCursorMode();
+    };
 
     $("pageWrap").onclick = (e) => {
       showPageBar();
-      if (sigMode && pendingSig && pdfDoc) {
+      if (!pdfDoc) return;
+
+      if (sigMode && pendingSig) {
         const r = $("pageWrap").getBoundingClientRect();
         signatures.push({ page: pageNum, x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, w: 0.22, ...pendingSig });
-        sigMode = false; $("btnSig").classList.remove("active"); setCursorMode();
+        sigMode = false; setCursorMode();
         markDirty();
         renderAnnotations(); setStatus("Signature ajoutée");
         return;
       }
-      if (e.target.closest(".field-box")) return;
+
+      if (e.target.closest(".field-box, .ft-box")) return;
+
+      if (freeTextMode === "text" || freeTextMode === "check") {
+        pruneEmptyFreeTexts();
+        const r = $("pageWrap").getBoundingClientRect();
+        const isCheck = freeTextMode === "check";
+        const pxSize = ftDefaultSize * scale;
+        const offsetX = isCheck ? (pxSize * 0.35) / r.width : 0;
+        const offsetY = (pxSize * 0.55) / r.height;
+        const nx = Math.min(0.96, Math.max(0, (e.clientX - r.left) / r.width - offsetX));
+        const ny = Math.min(0.96, Math.max(0, (e.clientY - r.top) / r.height - offsetY));
+        const id = crypto.randomUUID();
+        freeTexts.push({
+          id,
+          page: pageNum,
+          x: nx,
+          y: ny,
+          text: isCheck ? "X" : "",
+          size: ftDefaultSize,
+          color: ftDefaultColor,
+          bold: isCheck ? true : ftDefaultBold,
+          kind: isCheck ? "check" : "text"
+        });
+        selectedFtId = id;
+        markDirty();
+        saveLocal();
+        renderFreeTexts(isCheck ? "" : id);
+        updateFreeTextBar();
+        setStatus(isCheck ? "Croix posée — clique une autre case ou Terminer" : "Saisis ton texte (glisse ✥ pour ajuster)");
+        return;
+      }
+
+      if (selectedFtId) {
+        pruneEmptyFreeTexts();
+        selectedFtId = "";
+        renderFreeTexts();
+        updateFreeTextBar();
+      }
+
       const sel = window.getSelection();
       if (sel && !sel.isCollapsed && sel.toString().trim()) return;
       inspectAnnotationsAtPoint(e.clientX, e.clientY);
@@ -2107,6 +2636,7 @@
       comments = comments.map(c => { const np = remapPage(c.page); return np ? { ...c, page: np } : null; }).filter(Boolean);
       customBookmarks = customBookmarks.map(b => { const np = remapPage(b.page); return np ? { ...b, page: np } : null; }).filter(Boolean);
       signatures = signatures.map(s => { const np = remapPage(s.page); return np ? { ...s, page: np } : null; }).filter(Boolean);
+      freeTexts = freeTexts.map(f => { const np = remapPage(f.page); return np ? { ...f, page: np } : null; }).filter(Boolean);
 
       const targetPage = Math.min(pageNum, keepIdx.length);
       $("deleteRange").value = "";
@@ -2139,7 +2669,6 @@
       });
     };
 
-    // Découpage automatique par lots (export ZIP)
     $("btnSplit").onclick = async () => {
       if (!pdfBytes || !PDFDocument) return;
       if (!JSZip) return setStatus("Module ZIP indisponible (vérifie la connexion)");
@@ -2342,6 +2871,7 @@
     }
 
     $("btnExport").onclick = async () => {
+      pruneEmptyFreeTexts();
       const doc = await PDFDocument.load(pdfBytes);
       try {
         const form = doc.getForm();
@@ -2361,6 +2891,31 @@
         form.flatten();
       } catch {}
 
+      // Incrustation vectorielle des textes libres et croix
+      if (freeTexts.length && StandardFonts && rgb) {
+        const fontRegular = await doc.embedFont(StandardFonts.Helvetica);
+        const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
+        const pages = doc.getPages();
+        for (const ft of freeTexts) {
+          const p = pages[ft.page - 1];
+          if (!p || !ft.text) continue;
+          const box = p.getCropBox ? p.getCropBox() : { x: 0, y: 0, ...p.getSize() };
+          const bx = box.x || 0, by = box.y || 0;
+          const width = box.width, height = box.height;
+          const font = ft.bold ? fontBold : fontRegular;
+          const size = clampFtSize(ft.size);
+          const color = hexToPdfRgb(ft.color);
+          const lines = String(ft.text).replace(/\r\n/g, "\n").split("\n");
+          const x = bx + ft.x * width;
+          lines.forEach((rawLine, idx) => {
+            if (!rawLine) return;
+            const line = sanitizeForWinAnsi(rawLine, font);
+            const y = by + height - (ft.y * height) - size * (0.88 + idx * 1.2);
+            p.drawText(line, { x, y, size, font, color });
+          });
+        }
+      }
+
       for (const s of signatures) {
         const p = doc.getPage(s.page - 1), { width, height } = p.getSize();
         const img = s.mime === "image/png" ? await doc.embedPng(s.bytes) : await doc.embedJpg(s.bytes);
@@ -2373,7 +2928,7 @@
 
       openNameModal(
         "Enregistrer le PDF",
-        `${baseName}_annote`,
+        `${baseName}_rempli`,
         async (name) => {
           const saved = await saveBytesWithPicker(outBytes, name);
           if (saved) { hasUnsavedChanges = false; setStatus(`Enregistré : ${saved}`); }
@@ -2382,9 +2937,15 @@
           const ok = await overwriteCurrentFile(outBytes);
           if (ok) {
             pdfBytes = outBytes;
+            docKey = `${baseName}_${pdfBytes.byteLength}`;
             signatures = [];
+            freeTexts = [];
+            selectedFtId = "";
+            freeTextMode = "";
             hasEmbeddedSelig = true;
             hasUnsavedChanges = false;
+            saveLocal();
+            setCursorMode();
             pdfDoc = await pdfjsLib.getDocument({ data: pdfBytes.slice() }).promise;
             await inspectFormFields();
             await renderPage();
