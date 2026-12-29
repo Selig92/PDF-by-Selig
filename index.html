@@ -48,7 +48,7 @@
     .status-pill {
       margin-left: auto; padding: 5px 10px; border-radius: 999px;
       background: rgba(15, 23, 42, 0.85); border: 1px solid var(--border);
-      font-size: 12px; color: var(--muted); max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      font-size: 12px; color: var(--muted); max-width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
 
     .workspace { display: flex; flex: 1; min-height: 0; position: relative; }
@@ -152,7 +152,8 @@
     .search-hit { position: absolute; border-radius: 2px; background: rgba(148, 163, 184, 0.45); mix-blend-mode: multiply; }
     .search-hit.current { background: rgba(100, 116, 139, 0.58); box-shadow: inset 0 -2px 0 #334155; }
 
-    .anno-layer { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+    /* Calque d'annotations au-dessus du texte libre (pointer-events: none) pour que les surlignages restent visibles partout */
+    .anno-layer { position: absolute; inset: 0; pointer-events: none; z-index: 8; }
     .hl-rect { position: absolute; border-radius: 2px; pointer-events: none; mix-blend-mode: multiply; }
     .hl-rect.selected { outline: none; box-shadow: none; filter: saturate(1.28); }
     .comment-line { position: absolute; height: 4px; border-bottom: 2px dotted #d97706; pointer-events: none; background: rgba(245, 158, 11, 0.12); }
@@ -177,14 +178,14 @@
       border-radius: 2px; outline: 1px dashed rgba(2, 132, 199, 0.45); background: rgba(56, 189, 248, 0.05); min-width: 14px; min-height: 14px;
     }
     .ft-box:hover { outline-color: rgba(2, 132, 199, 0.85); background: rgba(56, 189, 248, 0.1); }
-    .ft-box.selected { outline: 1.5px solid #0284c7; background: rgba(56, 189, 248, 0.14); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.28); z-index: 8; }
-    .ft-box.multi-selected { outline: 2px solid #f59e0b; background: rgba(245, 158, 11, 0.16); box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.32); z-index: 8; }
+    .ft-box.selected { outline: 1.5px solid #0284c7; background: rgba(56, 189, 248, 0.14); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.28); z-index: 9; }
+    .ft-box.multi-selected { outline: 2px solid #f59e0b; background: rgba(245, 158, 11, 0.16); box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.32); z-index: 9; }
     .ft-box.is-check { cursor: move; touch-action: none; user-select: none; -webkit-user-select: none; }
     .ft-content { outline: none; white-space: pre; min-width: 14px; min-height: 1em; cursor: text; -webkit-user-select: text; user-select: text; }
     .ft-box.is-check .ft-content { cursor: move; -webkit-user-select: none; user-select: none; }
     .ft-content:empty::before { content: "Saisir..."; color: rgba(100, 116, 139, 0.65); font-style: italic; font-weight: 400; }
 
-    .ft-controls { position: absolute; top: -24px; left: -2px; display: none; align-items: center; gap: 3px; z-index: 10; }
+    .ft-controls { position: absolute; top: -24px; left: -2px; display: none; align-items: center; gap: 3px; z-index: 12; }
     .ft-box.selected .ft-controls, .ft-box:hover .ft-controls, .sig-item.selected .ft-controls, .sig-item:hover .ft-controls { display: inline-flex; }
     .ft-handle, .ft-del, .sig-btn {
       height: 20px; min-width: 22px; padding: 0 5px; border-radius: 5px; border: 1px solid rgba(148, 163, 184, 0.45);
@@ -200,7 +201,7 @@
     .sig-layer { position: absolute; inset: 0; pointer-events: none; z-index: 7; }
     .sig-item { position: absolute; pointer-events: auto; cursor: move; touch-action: none; user-select: none; -webkit-user-select: none; border-radius: 3px; outline: 1px dashed rgba(2, 132, 199, 0.5); }
     .sig-item:hover { outline-color: rgba(2, 132, 199, 0.9); background: rgba(56, 189, 248, 0.06); }
-    .sig-item.selected { outline: 2px solid #0284c7; background: rgba(56, 189, 248, 0.08); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.28); z-index: 9; }
+    .sig-item.selected { outline: 2px solid #0284c7; background: rgba(56, 189, 248, 0.08); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.28); z-index: 10; }
     .sig-item img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
     .sig-resize {
       position: absolute; right: -7px; bottom: -7px; width: 15px; height: 15px; border-radius: 4px;
@@ -216,6 +217,7 @@
       border: 1px solid var(--border-strong); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
     }
     .sel-action-bar.visible, .ft-bar.visible { display: inline-flex; }
+    .sel-action-bar.stacked { bottom: 76px; z-index: 66; }
     .sel-action-bar .sep, .ft-bar .sep { width: 1px; height: 22px; background: var(--border-strong); }
     .sel-action-bar button, .ft-bar button { border-radius: 999px; padding: 6px 10px; font-size: 12.5px; }
     .sel-action-bar .color-dot, .ft-bar .color-dot {
@@ -479,11 +481,11 @@
       <div id="pageWrap" class="page-wrap">
         <canvas id="pdfCanvas"></canvas>
         <div id="searchLayer" class="search-layer"></div>
-        <div id="annoLayer" class="anno-layer"></div>
         <div id="textLayer" class="textLayer"></div>
         <div id="formLayer" class="form-layer"></div>
         <div id="freeTextLayer" class="free-text-layer"></div>
         <div id="sigLayer" class="sig-layer"></div>
+        <div id="annoLayer" class="anno-layer"></div>
       </div>
     </main>
 
@@ -670,17 +672,17 @@
     $("splitChunkSize").oninput = updateSplitInfo;
     $("splitChunkSize").onchange = () => { $("splitChunkSize").value = getSplitChunkSize(); updateSplitInfo(); };
 
+    // Encodage/décodage Base64 sans limite de pile (sûr sur iPadOS Safari & Chrome)
     function bytesToBase64(bytes) {
-      let bin = "";
-      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-      return btoa(bin);
+      const parts = new Array(bytes.length);
+      for (let i = 0; i < bytes.length; i++) parts[i] = String.fromCharCode(bytes[i]);
+      return btoa(parts.join(""));
     }
     function base64ToBytes(b64) {
       const bin = atob(b64), bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       return bytes;
     }
-    const encodeUtf8Base64 = (str) => bytesToBase64(new TextEncoder().encode(str));
     const decodeUtf8Base64 = (b64) => new TextDecoder().decode(base64ToBytes(b64));
 
     function rgbaToPdfRgb(rgba) {
@@ -720,7 +722,7 @@
       });
     }
     async function buildSignaturePng(img, removeWhite, threshold) {
-      const ratio = Math.min(1, 1600 / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+      const ratio = Math.min(1, 900 / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
       const w = Math.max(1, Math.round((img.naturalWidth || 1) * ratio));
       const h = Math.max(1, Math.round((img.naturalHeight || 1) * ratio));
       const canvas = document.createElement("canvas");
@@ -890,7 +892,10 @@
     };
 
     // --- Popover & tooltips ---
-    function hideSelectionActionBar() { pendingSelection = null; $("selActionBar").classList.remove("visible"); }
+    function hideSelectionActionBar() {
+      pendingSelection = null;
+      $("selActionBar").classList.remove("visible", "stacked");
+    }
     function hideAnnoPopover() { annoPopover.classList.remove("open"); annoPopover.innerHTML = ""; }
     function showAnnoPopover(clientX, clientY, hitComments, hitHighlights) {
       annoPopover.innerHTML = "";
@@ -1054,7 +1059,11 @@
       const bar = $("ftBar"), selList = getSelectedFreeTexts(), count = selList.length;
       const primary = count ? selList[count - 1] : null;
       const pageCountFt = freeTexts.filter(f => f.page === pageNum).length;
-      if (!pdfDoc || (!freeTextMode && count === 0)) { ftMultiSelectMode = false; bar.classList.remove("visible"); syncFreeTextControlsUI(); return; }
+      if (!pdfDoc || (!freeTextMode && count === 0)) {
+        ftMultiSelectMode = false; bar.classList.remove("visible");
+        $("selActionBar").classList.remove("stacked");
+        syncFreeTextControlsUI(); return;
+      }
       if (count > 1) $("ftBarLabel").textContent = `⊞ ${count} champs`;
       else if (freeTextMode === "check") $("ftBarLabel").textContent = "☑️ Pose croix";
       else if (freeTextMode === "text") $("ftBarLabel").textContent = "✏️ Pose texte";
@@ -1064,6 +1073,7 @@
       $("btnDistY").disabled = count < 3; $("btnDistX").disabled = count < 3;
       $("ftBarDelete").style.display = count >= 1 ? "inline-flex" : "none";
       syncFreeTextControlsUI(); bar.classList.add("visible");
+      if ($("selActionBar").classList.contains("visible")) $("selActionBar").classList.add("stacked");
     }
     function applyFreeTextStyle({ size, color, bold }) {
       const selList = getSelectedFreeTexts();
@@ -1437,14 +1447,29 @@
     }
     const saveBytesWithPicker = (bytes, suggestedName) => saveFileWithPicker(bytes, suggestedName);
 
-    // --- Lecture / chargement PDF ---
+    // --- Lecture robuste des données éditables embarquées (/SeligData en PDFRawStream + rétrocompatibilité /SeligAnnotations) ---
     async function readEmbeddedSeligData(bytes) {
       if (!PDFDocument || !PDFName) return null;
       try {
         const libDoc = await PDFDocument.load(bytes, { ignoreEncryption: true });
-        const raw = libDoc.catalog.get(PDFName.of("SeligAnnotations"));
-        if (!raw || typeof raw.decodeText !== "function") return null;
-        const parsed = JSON.parse(decodeUtf8Base64(raw.decodeText()));
+        let json = null;
+
+        const streamObj = libDoc.catalog.lookup(PDFName.of("SeligData"));
+        if (streamObj && (typeof streamObj.getContents === "function" || streamObj.contents instanceof Uint8Array)) {
+          const rawBytes = typeof streamObj.getContents === "function" ? streamObj.getContents() : streamObj.contents;
+          json = new TextDecoder().decode(rawBytes);
+        }
+
+        if (!json) {
+          const legacy = libDoc.catalog.lookup(PDFName.of("SeligAnnotations"));
+          if (legacy) {
+            const b64 = typeof legacy.asString === "function" ? legacy.asString() : "";
+            if (b64) json = decodeUtf8Base64(b64);
+          }
+        }
+
+        if (!json) return null;
+        const parsed = JSON.parse(json);
         const restoredSigs = Array.isArray(parsed.signatures)
           ? parsed.signatures.map((s) => {
               if (!s?.b64) return null;
@@ -1459,7 +1484,10 @@
           freeTexts: Array.isArray(parsed.freeTexts) ? parsed.freeTexts : [],
           signatures: restoredSigs
         };
-      } catch { return null; }
+      } catch (err) {
+        console.warn("Lecture SeligData impossible :", err);
+        return null;
+      }
     }
 
     async function loadFile(file, keepAnnotations = false, initialPage = 1, fileHandle = null) {
@@ -1500,7 +1528,11 @@
         updateSplitInfo();
         $("emptyState").style.display = "none"; $("pageWrap").style.display = "block";
         setCursorMode(); await renderBookmarks(); await inspectFormFields(); await renderPage(); showPageBar();
-        setStatus(`Ouvert : ${file.name}`);
+
+        const extra = [];
+        if (freeTexts.length) extra.push(`${freeTexts.length} champ(s)`);
+        if (signatures.length) extra.push(`${signatures.length} signature(s)`);
+        setStatus(extra.length ? `Ouvert (modifiable : ${extra.join(", ")})` : `Ouvert : ${file.name}`);
       } catch (e) { console.error(e); setStatus("Impossible d'ouvrir ce PDF (fichier Drive non téléchargé ?)"); }
     }
 
@@ -1523,7 +1555,8 @@
       canvas.style.width = `${pageCssWidth}px`; canvas.style.height = `${pageCssHeight}px`;
       $("pageWrap").style.width = `${pageCssWidth}px`; $("pageWrap").style.height = `${pageCssHeight}px`; $("pageWrap").style.transform = "";
 
-      const renderCtx = { canvasContext: canvas.getContext("2d"), viewport: vp, annotationMode: hasEmbeddedSelig ? 0 : 1 };
+      const hideCanvasAnnots = hasEmbeddedSelig || fieldWidgets.length > 0;
+      const renderCtx = { canvasContext: canvas.getContext("2d"), viewport: vp, annotationMode: hideCanvasAnnots ? 0 : 1 };
       if (outputScale !== 1) renderCtx.transform = [outputScale, 0, 0, outputScale, 0, 0];
       await page.render(renderCtx).promise;
 
@@ -1715,14 +1748,15 @@
     }
     const syncSidebarFieldFocus = () => document.querySelectorAll(".form-row").forEach(r => r.classList.toggle("focused", r.dataset.fieldKey === focusedFieldKey));
 
-    // --- Sélection texte pour surlignage / commentaire ---
-    function isSelectionInsideTextLayer(sel) {
+    // --- Sélection texte (texte du PDF + champs libres remplis) pour surlignage / commentaire ---
+    function isSelectionInsideAnnotatableLayer(sel) {
       if (!sel || sel.isCollapsed || sel.rangeCount === 0) return false;
-      const tl = $("textLayer"), range = sel.getRangeAt(0);
-      return tl.contains(range.startContainer) || tl.contains(range.endContainer);
+      const tl = $("textLayer"), ftl = $("freeTextLayer"), range = sel.getRangeAt(0);
+      return tl.contains(range.startContainer) || tl.contains(range.endContainer)
+        || ftl.contains(range.startContainer) || ftl.contains(range.endContainer);
     }
     function getSelectionRectsInPage() {
-      const sel = window.getSelection(); if (!isSelectionInsideTextLayer(sel)) return [];
+      const sel = window.getSelection(); if (!isSelectionInsideAnnotatableLayer(sel)) return [];
       const wrapRect = $("pageWrap").getBoundingClientRect(); if (!wrapRect.width || !wrapRect.height) return [];
       const raw = [];
       for (const r of sel.getRangeAt(0).getClientRects()) {
@@ -1810,9 +1844,11 @@
       clearTimeout(selChangeTimer);
       selChangeTimer = setTimeout(() => {
         const sel = window.getSelection(), text = sel ? sel.toString().trim() : "";
-        if (!text || !isSelectionInsideTextLayer(sel)) { hideSelectionActionBar(); return; }
+        if (!text || !isSelectionInsideAnnotatableLayer(sel)) { hideSelectionActionBar(); return; }
         const rects = getSelectionRectsInPage(); if (!rects.length) { hideSelectionActionBar(); return; }
-        hideAnnoPopover(); pendingSelection = { text, rects, page: pageNum }; $("selActionBar").classList.add("visible");
+        hideAnnoPopover(); pendingSelection = { text, rects, page: pageNum };
+        $("selActionBar").classList.add("visible");
+        $("selActionBar").classList.toggle("stacked", $("ftBar").classList.contains("visible"));
       }, 100);
     });
     document.querySelectorAll("#selActionBar .color-dot").forEach((btn) => {
@@ -1887,7 +1923,7 @@
       const box = $("formFields"); box.innerHTML = ""; fieldWidgets = []; fieldValues = {};
       if (!PDFDocument || !pdfDoc) return;
       try {
-        const doc = await PDFDocument.load(pdfBytes), fields = doc.getForm().getFields();
+        const doc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true }), fields = doc.getForm().getFields();
         if (!fields.length) return (box.innerHTML = "<span class='hint'>Aucun champ AcroForm</span>");
         const pageRefs = new Map();
         for (let i = 0; i < pdfDoc.numPages; i++) { const p = await pdfDoc.getPage(i + 1); pageRefs.set(p._pdfPageRef?.toString() || String(i), i + 1); }
@@ -1951,7 +1987,7 @@
 
     async function removePagesByIndices(removeIdx) {
       if (!pdfBytes || !PDFDocument) return;
-      const src = await PDFDocument.load(pdfBytes), total = src.getPageCount(), removeSet = new Set(removeIdx.filter(i => i >= 0 && i < total));
+      const src = await PDFDocument.load(pdfBytes, { ignoreEncryption: true }), total = src.getPageCount(), removeSet = new Set(removeIdx.filter(i => i >= 0 && i < total));
       if (!removeSet.size) return setStatus("Plage de pages invalide");
       if (removeSet.size >= total) return setStatus("Impossible de supprimer toutes les pages");
       const keepIdx = []; for (let i = 0; i < total; i++) if (!removeSet.has(i)) keepIdx.push(i);
@@ -1971,7 +2007,7 @@
     $("btnDeleteCurrent").onclick = () => pdfDoc && removePagesByIndices([pageNum - 1]);
 
     $("btnExtract").onclick = async () => {
-      const src = await PDFDocument.load(pdfBytes), idx = parseRange($("extractRange").value, src.getPageCount());
+      const src = await PDFDocument.load(pdfBytes, { ignoreEncryption: true }), idx = parseRange($("extractRange").value, src.getPageCount());
       if (!idx.length) return setStatus("Plage invalide");
       openNameModal("Nom de l'extrait PDF", `${baseName}_extrait`, async (name) => {
         const out = await PDFDocument.create(); (await out.copyPages(src, idx)).forEach(p => out.addPage(p));
@@ -1986,7 +2022,7 @@
       const chunkSize = getSplitChunkSize(); $("splitChunkSize").value = chunkSize; updateSplitInfo();
       openNameModal("Nom de l'archive ZIP", `${baseName}_lots_${chunkSize}p`, async (zipName) => {
         try {
-          const src = await PDFDocument.load(pdfBytes), total = src.getPageCount(), totalLots = Math.ceil(total / chunkSize);
+          const src = await PDFDocument.load(pdfBytes, { ignoreEncryption: true }), total = src.getPageCount(), totalLots = Math.ceil(total / chunkSize);
           const pad = (n) => String(n).padStart(Math.max(2, String(total).length), "0"), zip = new JSZip();
           for (let start = 0, lot = 1; start < total; start += chunkSize, lot++) {
             const end = Math.min(start + chunkSize, total), indices = [];
@@ -2015,7 +2051,7 @@
     };
     $("btnInsert").onclick = async () => {
       if (!pdfBytes || !insertSourceBytes) return;
-      const dst = await PDFDocument.load(pdfBytes), src = await PDFDocument.load(insertSourceBytes);
+      const dst = await PDFDocument.load(pdfBytes, { ignoreEncryption: true }), src = await PDFDocument.load(insertSourceBytes, { ignoreEncryption: true });
       const raw = $("insertRange").value.trim(), idx = raw ? parseRange(raw, src.getPageCount()) : src.getPageIndices();
       const copied = await dst.copyPages(src, idx), pos = Math.min(Math.max(0, (Number($("insertPos").value) || 1) - 1), dst.getPageCount());
       copied.forEach((p, i) => dst.insertPage(pos + i, p));
@@ -2057,17 +2093,21 @@
     // --- Export PDF : modifiable (défaut) ou aplati définitivement ---
     async function buildExportPdfBytes(flatten) {
       pruneEmptyFreeTexts();
-      const doc = await PDFDocument.load(pdfBytes);
+      const doc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+
+      // 1. Champs AcroForm (chaque champ protégé individuellement)
       try {
         const form = doc.getForm();
         for (const f of form.getFields()) {
-          const name = f.getName(), entry = fieldWidgets.find(w => w.name === name);
-          if (!entry) continue;
-          const val = fieldValues[entry.key];
-          if (entry.kind === "checkbox") { const cb = form.getCheckBox(name); val ? cb.check() : cb.uncheck(); }
-          else form.getTextField(name).setText(String(val || ""));
+          try {
+            const name = f.getName(), entry = fieldWidgets.find(w => w.name === name);
+            if (!entry) continue;
+            const val = fieldValues[entry.key];
+            if (entry.kind === "checkbox") { const cb = form.getCheckBox(name); val ? cb.check() : cb.uncheck(); }
+            else form.getTextField(name).setText(String(val || ""));
+          } catch {}
         }
-        if (flatten) form.flatten();
+        if (flatten) { try { form.flatten(); } catch {} }
       } catch {}
 
       const pages = doc.getPages();
@@ -2086,6 +2126,7 @@
         }
       }
 
+      // 2. Textes libres & croix
       if (freeTexts.length && StandardFonts && rgb) {
         const fontRegular = await doc.embedFont(StandardFonts.Helvetica), fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
         for (const ft of freeTexts) {
@@ -2108,13 +2149,15 @@
             const apRef = doc.context.register(doc.context.stream(ops, { Type: PDFName.of("XObject"), Subtype: PDFName.of("Form"), BBox: [0, 0, boxW, boxH], Resources: { Font: { F1: font.ref } } }));
             getOrCreateAnnots(p).push(doc.context.register(doc.context.obj({
               Type: PDFName.of("Annot"), Subtype: PDFName.of("FreeText"), Rect: [rectX, rectBot, rectX + boxW, rectTop],
-              Contents: PDFHexString.fromText(ft.text), DA: PDFString.of(`/Helv ${size} Tf ${cr.toFixed(3)} ${cg.toFixed(3)} ${cb.toFixed(3)} rg`),
+              Border: [0, 0, 0], Contents: PDFHexString.fromText(ft.text),
+              DA: PDFString.of(`/Helv ${size} Tf ${cr.toFixed(3)} ${cg.toFixed(3)} ${cb.toFixed(3)} rg`),
               AP: { N: apRef }, F: 4, T: PDFHexString.fromText("PDF by Selig"), SeligManaged: PDFName.of("Yes")
             })));
           }
         }
       }
 
+      // 3. Signatures transparentes
       const serializedSigs = [];
       for (const s of signatures) {
         const p = pages[s.page - 1]; if (!p || !s.bytes) continue;
@@ -2130,12 +2173,13 @@
           }));
           getOrCreateAnnots(p).push(doc.context.register(doc.context.obj({
             Type: PDFName.of("Annot"), Subtype: PDFName.of("Stamp"), Rect: [drawX, drawY, drawX + drawW, drawY + drawH],
-            AP: { N: apRef }, F: 4, T: PDFHexString.fromText("PDF by Selig"), SeligManaged: PDFName.of("Yes")
+            Border: [0, 0, 0], AP: { N: apRef }, F: 4, T: PDFHexString.fromText("PDF by Selig"), SeligManaged: PDFName.of("Yes")
           })));
           serializedSigs.push({ id: s.id, page: s.page, x: s.x, y: s.y, w: s.w, aspect: s.aspect, mime: s.mime || "image/png", b64: bytesToBase64(s.bytes) });
         }
       }
 
+      // 4. Surlignages & commentaires standard
       for (const hl of highlights) {
         const page = pages[hl.page - 1]; if (!page || !hl.rects?.length) continue;
         const { width, height } = page.getSize(), annots = getOrCreateAnnots(page), rgbArr = rgbaToPdfRgb(hl.color);
@@ -2158,11 +2202,17 @@
         })));
       }
 
+      // 5. Flux binaire /SeligData (aucune limite de taille, compatible grandes signatures)
       const storedFreeTexts = flatten ? [] : freeTexts, storedSigs = flatten ? [] : serializedSigs;
       const hasSeligMeta = !!(highlights.length || comments.length || customBookmarks.length || storedFreeTexts.length || storedSigs.length);
+      doc.catalog.delete(PDFName.of("SeligAnnotations"));
       if (hasSeligMeta) {
-        doc.catalog.set(PDFName.of("SeligAnnotations"), PDFString.of(encodeUtf8Base64(JSON.stringify({ highlights, comments, customBookmarks, freeTexts: storedFreeTexts, signatures: storedSigs }))));
-      } else doc.catalog.delete(PDFName.of("SeligAnnotations"));
+        const metaBytes = new TextEncoder().encode(JSON.stringify({ highlights, comments, customBookmarks, freeTexts: storedFreeTexts, signatures: storedSigs }));
+        const metaRef = doc.context.register(doc.context.stream(metaBytes));
+        doc.catalog.set(PDFName.of("SeligData"), metaRef);
+      } else {
+        doc.catalog.delete(PDFName.of("SeligData"));
+      }
 
       return { outBytes: await doc.save(), hasSeligMeta };
     }
@@ -2221,7 +2271,7 @@
     $("btnMerge").onclick = () => openNameModal("Nom du PDF fusionné", "fusion_selig", async (rawName) => {
       setStatus("Fusion...");
       const out = await PDFDocument.create();
-      for (const f of mergeQueue) { const src = await PDFDocument.load(await f.arrayBuffer()); (await out.copyPages(src, src.getPageIndices())).forEach(p => out.addPage(p)); }
+      for (const f of mergeQueue) { const src = await PDFDocument.load(await f.arrayBuffer(), { ignoreEncryption: true }); (await out.copyPages(src, src.getPageIndices())).forEach(p => out.addPage(p)); }
       const saved = await saveBytesWithPicker(await out.save(), rawName);
       if (saved) setStatus(`Fusion enregistrée : ${saved}`);
     });
