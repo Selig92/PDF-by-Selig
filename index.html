@@ -58,6 +58,7 @@
     }
     input[type="number"], input[type="search"], input[type="text"], textarea { cursor: text; }
     input[type="color"] { padding: 2px; width: 32px; height: 28px; border-radius: 6px; flex: none; }
+    input[type="range"] { padding: 0; border: none; background: transparent; accent-color: var(--accent); }
     button:hover:not(:disabled), label.btn:hover, select:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--border-strong); }
     button:disabled { opacity: .42; cursor: not-allowed; }
     button.primary, label.btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: var(--accent-ink); border: none; font-weight: 600; }
@@ -128,6 +129,28 @@
       border: 2px solid rgba(255, 255, 255, 0.35); flex: none;
     }
     .ft-swatch.active { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35); }
+
+    .sig-preview-wrap {
+      display: none; align-items: center; justify-content: center;
+      min-height: 68px; max-height: 110px; padding: 8px;
+      border-radius: 8px; border: 1px solid var(--border-strong);
+      background-color: #e2e8f0;
+      background-image:
+        linear-gradient(45deg, #cbd5e1 25%, transparent 25%),
+        linear-gradient(-45deg, #cbd5e1 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #cbd5e1 75%),
+        linear-gradient(-45deg, transparent 75%, #cbd5e1 75%);
+      background-size: 14px 14px;
+      background-position: 0 0, 0 7px, 7px -7px, -7px 0;
+    }
+    .sig-preview-wrap.visible { display: flex; }
+    .sig-preview-wrap img { max-width: 100%; max-height: 92px; object-fit: contain; pointer-events: none; }
+
+    .sig-ctrl-row { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: #cbd5e1; }
+    .sig-ctrl-row input[type="range"] { flex: 1; min-width: 0; }
+    .sig-ctrl-row .val { min-width: 34px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .sig-check-label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #cbd5e1; cursor: pointer; }
+    .sig-check-label input[type="checkbox"] { width: auto; margin: 0; }
 
     .preset-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
     .preset-btn.selected { border-color: var(--accent); background: rgba(56, 189, 248, 0.18); color: #e0f2fe; }
@@ -256,8 +279,9 @@
       display: none; align-items: center; gap: 3px;
       z-index: 10;
     }
-    .ft-box.selected .ft-controls, .ft-box:hover .ft-controls { display: inline-flex; }
-    .ft-handle, .ft-del {
+    .ft-box.selected .ft-controls, .ft-box:hover .ft-controls,
+    .sig-item.selected .ft-controls, .sig-item:hover .ft-controls { display: inline-flex; }
+    .ft-handle, .ft-del, .sig-btn {
       height: 20px; min-width: 22px; padding: 0 5px;
       border-radius: 5px; border: 1px solid rgba(148, 163, 184, 0.45);
       background: rgba(15, 23, 42, 0.94); color: #f8fafc;
@@ -265,14 +289,40 @@
       box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
     }
     .ft-handle { cursor: move; touch-action: none; color: var(--accent); }
+    .sig-btn { cursor: pointer; font-weight: 700; color: #e2e8f0; }
+    .sig-btn:hover { background: var(--surface-hover); color: var(--accent); }
     .ft-del { cursor: pointer; color: #fca5a5; }
     .ft-del:hover { background: rgba(239, 68, 68, 0.35); }
 
-    .sig-box {
-      position: absolute; z-index: 7; border: 2px dashed #0284c7; background: rgba(2, 132, 199, 0.14);
-      color: #0f172a; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 4px;
-      transform: translate(-50%, -50%); pointer-events: none;
+    /* Couche des signatures transparentes interactives */
+    .sig-layer { position: absolute; inset: 0; pointer-events: none; z-index: 7; }
+    .sig-item {
+      position: absolute; pointer-events: auto;
+      cursor: move; touch-action: none;
+      user-select: none; -webkit-user-select: none;
+      border-radius: 3px;
+      outline: 1px dashed rgba(2, 132, 199, 0.5);
     }
+    .sig-item:hover { outline-color: rgba(2, 132, 199, 0.9); background: rgba(56, 189, 248, 0.06); }
+    .sig-item.selected {
+      outline: 2px solid #0284c7;
+      background: rgba(56, 189, 248, 0.08);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.28);
+      z-index: 9;
+    }
+    .sig-item img {
+      display: block; width: 100%; height: 100%;
+      object-fit: contain; pointer-events: none;
+    }
+    .sig-resize {
+      position: absolute; right: -7px; bottom: -7px;
+      width: 15px; height: 15px; border-radius: 4px;
+      background: var(--accent); border: 2px solid #0f172a;
+      cursor: nwse-resize; touch-action: none;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+      display: none;
+    }
+    .sig-item.selected .sig-resize, .sig-item:hover .sig-resize { display: block; }
 
     .sel-action-bar, .ft-bar {
       position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
@@ -347,10 +397,10 @@
     .modal textarea { width: 100%; min-height: 90px; resize: vertical; }
 
     @media print {
-      header, .drawer-wrap, aside, .tooltip, .empty-state, .modal-backdrop, .textLayer, .page-bar, .field-box, .search-layer, .sel-action-bar, .ft-bar, .anno-popover, .ft-controls { display: none !important; }
+      header, .drawer-wrap, aside, .tooltip, .empty-state, .modal-backdrop, .textLayer, .page-bar, .field-box, .search-layer, .sel-action-bar, .ft-bar, .anno-popover, .ft-controls, .sig-resize { display: none !important; }
       main { padding: 0; overflow: visible; background: none; }
       .page-wrap { box-shadow: none; transform: none !important; }
-      .ft-box { outline: none !important; background: transparent !important; box-shadow: none !important; }
+      .ft-box, .sig-item { outline: none !important; background: transparent !important; box-shadow: none !important; }
     }
   </style>
 </head>
@@ -504,9 +554,29 @@
           </section>
 
           <section class="card">
-            <strong>✍️ Signature</strong>
-            <input id="sigInput" type="file" accept="image/png,image/jpeg" />
+            <strong>✍️ Signature (PNG transparent)</strong>
+            <input id="sigInput" type="file" accept="image/png,image/jpeg,image/webp" />
+            <div id="sigPreviewWrap" class="sig-preview-wrap">
+              <img id="sigPreviewImg" alt="Aperçu de la signature transparente" />
+            </div>
+            <div id="sigOptions" style="display:none; flex-direction:column; gap:7px;">
+              <label class="sig-check-label">
+                <input id="sigRemoveBg" type="checkbox" checked />
+                <span>Supprimer le fond blanc (PNG transparent)</span>
+              </label>
+              <div class="sig-ctrl-row" id="sigThresholdRow" title="Augmenter si le papier scanné reste visible, réduire si l'encre s'efface">
+                <span>Seuil blanc</span>
+                <input id="sigThreshold" type="range" min="150" max="250" value="225" />
+                <span id="sigThresholdVal" class="val">225</span>
+              </div>
+              <div class="sig-ctrl-row" title="Largeur de la signature par rapport à la page">
+                <span>Taille</span>
+                <input id="sigSizeRange" type="range" min="6" max="65" value="22" />
+                <span id="sigSizeVal" class="val">22%</span>
+              </div>
+            </div>
             <button id="btnSig" disabled>✍️ Poser sur le PDF</button>
+            <div class="hint">JPEG converti automatiquement en PNG sans fond blanc. Une fois posée, glisse-la et tire son coin bleu pour l’adapter à l’encart.</div>
           </section>
 
           <section class="card">
@@ -540,6 +610,7 @@
         <div id="textLayer" class="textLayer"></div>
         <div id="formLayer" class="form-layer"></div>
         <div id="freeTextLayer" class="free-text-layer"></div>
+        <div id="sigLayer" class="sig-layer"></div>
       </div>
     </main>
 
@@ -683,7 +754,9 @@
     let pdfBytes = null, pdfDoc = null, currentFileHandle = null;
     let docKey = "", baseName = "document", pageNum = 1, scale = 1.25;
     let pageCssWidth = 0, pageCssHeight = 0;
-    let sigMode = false, pendingSig = null, compressLevel = "medium";
+    let sigMode = false, pendingSig = null, sigSourceImg = null;
+    let sigDefaultWidth = 0.22, selectedSigId = "", didDragSig = false;
+    let compressLevel = "medium";
     let freeTextMode = ""; // "" | "text" | "check"
     let ftDefaultSize = 12, ftDefaultColor = "#1d4ed8", ftDefaultBold = false;
     let selectedFtIds = new Set();
@@ -831,6 +904,321 @@
       }
       return false;
     }
+
+    // --- Conversion automatique en PNG transparent + recadrage des marges vides ---
+    function loadImageElementFromFile(file) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+        img.onerror = (err) => { URL.revokeObjectURL(url); reject(err); };
+        img.src = url;
+      });
+    }
+
+    async function buildSignaturePng(img, removeWhite, threshold) {
+      const maxDim = 1600;
+      const ratio = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+      const w = Math.max(1, Math.round((img.naturalWidth || 1) * ratio));
+      const h = Math.max(1, Math.round((img.naturalHeight || 1) * ratio));
+
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, w, h);
+
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const data = imgData.data;
+
+      if (removeWhite) {
+        const feather = 38;
+        const low = Math.max(0, threshold - feather);
+        for (let i = 0; i < data.length; i += 4) {
+          const a = data[i + 3];
+          if (a === 0) continue;
+          const r = data[i], g = data[i + 1], b = data[i + 2];
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          const sat = Math.max(r, g, b) - Math.min(r, g, b);
+          if (lum >= threshold && sat < 55) {
+            data[i + 3] = 0;
+          } else if (lum > low && sat < 55) {
+            const factor = (threshold - lum) / feather;
+            data[i + 3] = Math.round(a * Math.max(0, Math.min(1, factor)));
+          }
+        }
+        ctx.putImageData(imgData, 0, 0);
+      }
+
+      // Recadrage automatique des marges transparentes pour un dimensionnement précis
+      let minX = w, minY = h, maxX = -1, maxY = -1;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          if (data[(y * w + x) * 4 + 3] > 14) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+
+      let outCanvas = canvas;
+      if (maxX >= minX && maxY >= minY) {
+        const pad = 4;
+        const cx = Math.max(0, minX - pad);
+        const cy = Math.max(0, minY - pad);
+        const cw = Math.min(w - cx, maxX - minX + 1 + pad * 2);
+        const ch = Math.min(h - cy, maxY - minY + 1 + pad * 2);
+        outCanvas = document.createElement("canvas");
+        outCanvas.width = cw;
+        outCanvas.height = ch;
+        outCanvas.getContext("2d").drawImage(canvas, cx, cy, cw, ch, 0, 0, cw, ch);
+      }
+
+      const blob = await new Promise((resolve) => outCanvas.toBlob(resolve, "image/png"));
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      const url = URL.createObjectURL(blob);
+      return {
+        mime: "image/png",
+        bytes,
+        url,
+        aspect: outCanvas.height / Math.max(1, outCanvas.width)
+      };
+    }
+
+    async function refreshProcessedSignature() {
+      if (!sigSourceImg) return;
+      const removeWhite = $("sigRemoveBg").checked;
+      const threshold = Number($("sigThreshold").value) || 225;
+      $("sigThresholdVal").textContent = String(threshold);
+      $("sigThresholdRow").style.opacity = removeWhite ? "1" : "0.45";
+      $("sigThreshold").disabled = !removeWhite;
+
+      const nextSig = await buildSignaturePng(sigSourceImg, removeWhite, threshold);
+      pendingSig = nextSig;
+      $("sigPreviewImg").src = nextSig.url;
+      $("sigPreviewWrap").classList.add("visible");
+      $("sigOptions").style.display = "flex";
+      $("btnSig").disabled = !pdfDoc;
+
+      // Mettre à jour la signature actuellement sélectionnée sur la page si l'utilisateur ajuste le seuil
+      const activeSig = signatures.find(s => s.id === selectedSigId);
+      if (activeSig) {
+        activeSig.bytes = nextSig.bytes;
+        activeSig.url = nextSig.url;
+        activeSig.mime = "image/png";
+        activeSig.aspect = nextSig.aspect;
+        markDirty();
+        renderSignatures();
+      }
+    }
+
+    function syncSigSizeControls(widthNorm) {
+      const pct = Math.min(65, Math.max(6, Math.round(widthNorm * 100)));
+      $("sigSizeRange").value = String(pct);
+      $("sigSizeVal").textContent = `${pct}%`;
+    }
+
+    function resizeSignatureById(id, nextW) {
+      const s = signatures.find(x => x.id === id);
+      if (!s) return;
+      const maxW = Math.min(0.85, Math.max(0.05, 1 - s.x));
+      s.w = Math.min(maxW, Math.max(0.05, nextW));
+      sigDefaultWidth = Math.min(0.65, Math.max(0.06, s.w));
+      syncSigSizeControls(s.w);
+      const curW = pageCssWidth || $("pageWrap").clientWidth || 1;
+      const el = document.querySelector(`.sig-item[data-sig-id="${id}"]`);
+      if (el) {
+        el.style.width = `${s.w * curW}px`;
+        el.style.height = `${s.w * curW * s.aspect}px`;
+      }
+      markDirty();
+    }
+
+    function deleteSignatureById(id) {
+      signatures = signatures.filter(s => s.id !== id);
+      if (selectedSigId === id) selectedSigId = "";
+      markDirty();
+      renderSignatures();
+      setStatus("Signature supprimée");
+    }
+
+    function renderSignatures() {
+      const layer = $("sigLayer");
+      layer.innerHTML = "";
+      const w = pageCssWidth || $("pageWrap").clientWidth || 0;
+      const h = pageCssHeight || $("pageWrap").clientHeight || 0;
+      if (!w || !h) return;
+
+      for (const s of signatures.filter(x => x.page === pageNum)) {
+        const box = document.createElement("div");
+        box.className = "sig-item" + (s.id === selectedSigId ? " selected" : "");
+        box.dataset.sigId = s.id;
+        box.style.left = `${s.x * w}px`;
+        box.style.top = `${s.y * h}px`;
+        box.style.width = `${s.w * w}px`;
+        box.style.height = `${s.w * w * s.aspect}px`;
+
+        const img = document.createElement("img");
+        img.src = s.url;
+        img.alt = "Signature";
+        img.draggable = false;
+
+        const controls = document.createElement("div");
+        controls.className = "ft-controls";
+
+        const btnSmaller = document.createElement("button");
+        btnSmaller.type = "button";
+        btnSmaller.className = "sig-btn";
+        btnSmaller.textContent = "−";
+        btnSmaller.title = "Réduire la signature";
+        btnSmaller.addEventListener("pointerdown", (e) => e.stopPropagation());
+        btnSmaller.onclick = (e) => { e.stopPropagation(); resizeSignatureById(s.id, s.w - 0.03); };
+
+        const btnBigger = document.createElement("button");
+        btnBigger.type = "button";
+        btnBigger.className = "sig-btn";
+        btnBigger.textContent = "+";
+        btnBigger.title = "Agrandir la signature";
+        btnBigger.addEventListener("pointerdown", (e) => e.stopPropagation());
+        btnBigger.onclick = (e) => { e.stopPropagation(); resizeSignatureById(s.id, s.w + 0.03); };
+
+        const btnDel = document.createElement("button");
+        btnDel.type = "button";
+        btnDel.className = "ft-del";
+        btnDel.textContent = "×";
+        btnDel.title = "Supprimer la signature";
+        btnDel.addEventListener("pointerdown", (e) => e.stopPropagation());
+        btnDel.onclick = (e) => { e.stopPropagation(); deleteSignatureById(s.id); };
+
+        controls.append(btnSmaller, btnBigger, btnDel);
+
+        const resizeHandle = document.createElement("div");
+        resizeHandle.className = "sig-resize";
+        resizeHandle.title = "Tirer pour redimensionner la signature";
+
+        // Déplacement par glisser-déposer (souris + tactile)
+        box.addEventListener("pointerdown", (e) => {
+          if (e.button !== undefined && e.button !== 0) return;
+          if (e.target.closest(".ft-controls, .sig-resize")) return;
+          e.preventDefault();
+          e.stopPropagation();
+
+          selectedSigId = s.id;
+          syncSigSizeControls(s.w);
+          document.querySelectorAll(".sig-item").forEach(el => el.classList.toggle("selected", el.dataset.sigId === s.id));
+
+          if (box.setPointerCapture) {
+            try { box.setPointerCapture(e.pointerId); } catch {}
+          }
+          const startClientX = e.clientX;
+          const startClientY = e.clientY;
+          const startX = s.x;
+          const startY = s.y;
+          let moved = false;
+
+          const onMove = (ev) => {
+            if (Math.hypot(ev.clientX - startClientX, ev.clientY - startClientY) > 3) moved = true;
+            const curW = pageCssWidth || $("pageWrap").clientWidth || 1;
+            const curH = pageCssHeight || $("pageWrap").clientHeight || 1;
+            const hNorm = (s.w * curW * s.aspect) / curH;
+            s.x = Math.min(Math.max(0, 1 - s.w), Math.max(0, startX + (ev.clientX - startClientX) / curW));
+            s.y = Math.min(Math.max(0, 1 - hNorm), Math.max(0, startY + (ev.clientY - startClientY) / curH));
+            box.style.left = `${s.x * curW}px`;
+            box.style.top = `${s.y * curH}px`;
+          };
+
+          const onUp = () => {
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            window.removeEventListener("pointercancel", onUp);
+            if (moved) {
+              didDragSig = true;
+              setTimeout(() => { didDragSig = false; }, 80);
+              markDirty();
+            }
+          };
+
+          window.addEventListener("pointermove", onMove);
+          window.addEventListener("pointerup", onUp);
+          window.addEventListener("pointercancel", onUp);
+        });
+
+        // Redimensionnement proportionnel par la poignée d'angle
+        resizeHandle.addEventListener("pointerdown", (e) => {
+          if (e.button !== undefined && e.button !== 0) return;
+          e.preventDefault();
+          e.stopPropagation();
+
+          selectedSigId = s.id;
+          document.querySelectorAll(".sig-item").forEach(el => el.classList.toggle("selected", el.dataset.sigId === s.id));
+
+          if (resizeHandle.setPointerCapture) {
+            try { resizeHandle.setPointerCapture(e.pointerId); } catch {}
+          }
+          const startClientX = e.clientX;
+          const startW = s.w;
+
+          const onMove = (ev) => {
+            const curW = pageCssWidth || $("pageWrap").clientWidth || 1;
+            const dxNorm = (ev.clientX - startClientX) / curW;
+            resizeSignatureById(s.id, startW + dxNorm);
+          };
+
+          const onUp = () => {
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            window.removeEventListener("pointercancel", onUp);
+            didDragSig = true;
+            setTimeout(() => { didDragSig = false; }, 80);
+          };
+
+          window.addEventListener("pointermove", onMove);
+          window.addEventListener("pointerup", onUp);
+          window.addEventListener("pointercancel", onUp);
+        });
+
+        box.addEventListener("click", (e) => {
+          e.stopPropagation();
+          showPageBar();
+          hideAnnoPopover();
+          if (didDragSig) return;
+          selectedSigId = s.id;
+          syncSigSizeControls(s.w);
+          document.querySelectorAll(".sig-item").forEach(el => el.classList.toggle("selected", el.dataset.sigId === s.id));
+        });
+
+        box.append(controls, img, resizeHandle);
+        layer.appendChild(box);
+      }
+    }
+
+    $("sigInput").onchange = async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      try {
+        setStatus("Conversion signature en PNG transparent...");
+        sigSourceImg = await loadImageElementFromFile(f);
+        // Par défaut, supprime le fond blanc automatiquement (JPEG et images opaques)
+        $("sigRemoveBg").checked = true;
+        await refreshProcessedSignature();
+        setStatus(pdfDoc ? "Signature prête — clique Poser puis sur le PDF" : "Signature prête (PNG transparent)");
+      } catch (err) {
+        console.error(err);
+        setStatus("Impossible de lire l'image de signature");
+      }
+    };
+    $("sigRemoveBg").onchange = refreshProcessedSignature;
+    $("sigThreshold").oninput = refreshProcessedSignature;
+    $("sigSizeRange").oninput = (e) => {
+      const pct = Number(e.target.value) || 22;
+      sigDefaultWidth = pct / 100;
+      $("sigSizeVal").textContent = `${pct}%`;
+      if (selectedSigId) {
+        resizeSignatureById(selectedSigId, sigDefaultWidth);
+      }
+    };
 
     function hideSelectionActionBar() {
       pendingSelection = null;
@@ -1434,14 +1822,12 @@
           });
         }
 
-        // Empêcher la prise de focus texte lors d'un Ctrl+clic (ou mode Multi)
         box.addEventListener("mousedown", (e) => {
           if (e.ctrlKey || e.metaKey || ftMultiSelectMode) {
             e.preventDefault();
           }
         });
 
-        // Glisser-déposer fluide (individuel ou groupé si multi-sélection)
         const startDrag = (e) => {
           if (e.button !== undefined && e.button !== 0) return;
           if (e.ctrlKey || e.metaKey) return;
@@ -1554,7 +1940,6 @@
       renderFreeTextList();
     }
 
-    // Boutons de pose, réglages & alignement Texte libre
     $("btnAddFreeText").onclick = () => {
       sigMode = false;
       ftMultiSelectMode = false;
@@ -1634,7 +2019,7 @@
     function closeCurrentPdf() {
       pdfBytes = null; pdfDoc = null; currentFileHandle = null;
       docKey = ""; baseName = "document"; pageNum = 1; pageCssWidth = 0; pageCssHeight = 0;
-      sigMode = false; pendingSig = null; freeTextMode = ""; ftMultiSelectMode = false;
+      sigMode = false; selectedSigId = ""; freeTextMode = ""; ftMultiSelectMode = false;
       selectedFtIds.clear();
       hasUnsavedChanges = false; hasEmbeddedSelig = false;
       highlights = []; comments = []; customBookmarks = []; signatures = []; freeTexts = [];
@@ -1663,6 +2048,7 @@
       $("annoLayer").innerHTML = "";
       $("formLayer").innerHTML = "";
       $("freeTextLayer").innerHTML = "";
+      $("sigLayer").innerHTML = "";
       $("textLayer").innerHTML = "";
       const ctx = $("pdfCanvas").getContext("2d");
       ctx.clearRect(0, 0, $("pdfCanvas").width, $("pdfCanvas").height);
@@ -1839,6 +2225,8 @@
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") { e.preventDefault(); $("btnDrawer").click(); return; }
       if (e.key === "Escape") {
         hideAnnoPopover();
+        if (sigMode) { sigMode = false; setCursorMode(); }
+        if (selectedSigId) { selectedSigId = ""; renderSignatures(); }
         if (freeTextMode || selectedFtIds.size) {
           $("ftBarDone").click();
         }
@@ -1854,6 +2242,11 @@
       const activeEl = document.activeElement;
       const tag = activeEl?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || activeEl?.isContentEditable) return;
+      if ((e.key === "Delete" || e.key === "Backspace") && selectedSigId) {
+        e.preventDefault();
+        deleteSignatureById(selectedSigId);
+        return;
+      }
       if ((e.key === "Delete" || e.key === "Backspace") && getSelectedFreeTexts().length) {
         e.preventDefault();
         deleteSelectedFreeTexts();
@@ -2022,6 +2415,7 @@
           freeTextMode = "";
           ftMultiSelectMode = false;
           selectedFtIds.clear();
+          selectedSigId = "";
         }
         baseName = (file.name || "document").replace(/\.pdf$/i, "");
         pdfBytes = bytes;
@@ -2055,6 +2449,7 @@
         }
 
         DOC_BUTTON_IDS.forEach(id => $(id).disabled = false);
+        $("btnSig").disabled = !pendingSig;
         $("pageCount").textContent = pdfDoc.numPages;
         $("compressInfo").textContent = `Taille source : ${Math.round(pdfBytes.byteLength / 1024)} Ko`;
         updateSplitInfo();
@@ -2080,10 +2475,12 @@
       $("pageInput").value = pageNum;
       syncZoomSelect();
 
-      // Ne conserver dans la sélection que les champs de la page active
       const pageFtIds = new Set(freeTexts.filter(f => f.page === pageNum).map(f => f.id));
       for (const id of [...selectedFtIds]) {
         if (!pageFtIds.has(id)) selectedFtIds.delete(id);
+      }
+      if (selectedSigId && !signatures.some(s => s.id === selectedSigId && s.page === pageNum)) {
+        selectedSigId = "";
       }
 
       const page = await pdfDoc.getPage(pageNum);
@@ -2158,6 +2555,7 @@
       renderAnnotations();
       renderFormOverlay(vp);
       renderFreeTexts();
+      renderSignatures();
       updateFreeTextBar();
       renderCommentList();
     }
@@ -2338,7 +2736,7 @@
         swipeStartTime = Date.now();
         swipeStartScrollLeft = $("dropZone").scrollLeft;
 
-        const onInteractive = !!e.target.closest(".field-box, .ft-box, .page-bar, input, button, select");
+        const onInteractive = !!e.target.closest(".field-box, .ft-box, .sig-item, .page-bar, input, button, select");
         swipeTracking = !sigMode && !freeTextMode && !onInteractive && !hasActiveTextSelection();
       }
     }, { passive: true });
@@ -2433,10 +2831,9 @@
       return false;
     }
 
-    // Double-tap tactile sur la page -> ajuster à la largeur (ignoré en pose texte/croix/signature ou sur champ)
     $("pageWrap").addEventListener("touchend", (e) => {
       if (!pdfDoc || sigMode || freeTextMode || pinchStartDist || gestureUsedMultiTouch || e.changedTouches.length !== 1) return;
-      if (e.target.closest(".field-box, .ft-box")) return;
+      if (e.target.closest(".field-box, .ft-box, .sig-item")) return;
       const t = e.changedTouches[0];
       const moveDist = Math.hypot(t.clientX - swipeStartX, t.clientY - swipeStartY);
       if (moveDist > 20) return;
@@ -2610,12 +3007,6 @@
         }
       }
 
-      for (const s of signatures.filter(x => x.page === pageNum)) {
-        const div = document.createElement("div");
-        div.className = "sig-box"; div.textContent = "Signature";
-        div.style.left = `${s.x * w}px`; div.style.top = `${s.y * h}px`;
-        layer.appendChild(div);
-      }
       renderHighlightList();
     }
 
@@ -2741,16 +3132,13 @@
     $("pageInput").onchange = (e) => { pageNum = Number(e.target.value) || 1; renderPage(); showPageBar(); };
     $("btnPrint").onclick = () => window.print();
 
-    $("sigInput").onchange = async (e) => {
-      const f = e.target.files?.[0]; if (!f) return;
-      pendingSig = { mime: f.type, bytes: new Uint8Array(await f.arrayBuffer()) };
-      $("btnSig").disabled = false; setStatus("Clique Poser puis sur la page");
-    };
     $("btnSig").onclick = () => {
+      if (!pdfDoc || !pendingSig) return;
       freeTextMode = "";
       ftMultiSelectMode = false;
       sigMode = !sigMode;
       setCursorMode();
+      setStatus(sigMode ? "Clique sur la page pour poser la signature" : "Mode pose signature annulé");
     };
 
     $("pageWrap").onclick = (e) => {
@@ -2759,14 +3147,38 @@
 
       if (sigMode && pendingSig) {
         const r = $("pageWrap").getBoundingClientRect();
-        signatures.push({ page: pageNum, x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, w: 0.22, ...pendingSig });
-        sigMode = false; setCursorMode();
+        const wNorm = sigDefaultWidth;
+        const hNorm = (wNorm * r.width * pendingSig.aspect) / Math.max(1, r.height);
+        const x = Math.min(Math.max(0, 1 - wNorm), Math.max(0, (e.clientX - r.left) / r.width - wNorm / 2));
+        const y = Math.min(Math.max(0, 1 - hNorm), Math.max(0, (e.clientY - r.top) / r.height - hNorm / 2));
+        const id = crypto.randomUUID();
+        signatures.push({
+          id,
+          page: pageNum,
+          x,
+          y,
+          w: wNorm,
+          aspect: pendingSig.aspect,
+          mime: "image/png",
+          bytes: pendingSig.bytes,
+          url: pendingSig.url
+        });
+        selectedSigId = id;
+        sigMode = false;
+        setCursorMode();
         markDirty();
-        renderAnnotations(); setStatus("Signature ajoutée");
+        renderSignatures();
+        syncSigSizeControls(wNorm);
+        setStatus("Signature posée — glisse pour déplacer ou tire le coin bleu");
         return;
       }
 
-      if (e.target.closest(".field-box, .ft-box")) return;
+      if (e.target.closest(".field-box, .ft-box, .sig-item")) return;
+
+      if (selectedSigId) {
+        selectedSigId = "";
+        renderSignatures();
+      }
 
       if (freeTextMode === "text" || freeTextMode === "check") {
         pruneEmptyFreeTexts();
@@ -3214,11 +3626,19 @@
         }
       }
 
+      // Incrustation des signatures transparentes (PNG) aux dimensions exactes
       for (const s of signatures) {
-        const p = doc.getPage(s.page - 1), { width, height } = p.getSize();
+        const p = doc.getPage(s.page - 1);
+        if (!p) continue;
+        const box = p.getCropBox ? p.getCropBox() : { x: 0, y: 0, ...p.getSize() };
+        const bx = box.x || 0, by = box.y || 0;
+        const pw = box.width, ph = box.height;
         const img = s.mime === "image/png" ? await doc.embedPng(s.bytes) : await doc.embedJpg(s.bytes);
-        const w = width * s.w, h = (img.height / img.width) * w;
-        p.drawImage(img, { x: s.x * width - w / 2, y: height - s.y * height - h / 2, width: w, height: h });
+        const drawW = pw * s.w;
+        const drawH = (img.height / img.width) * drawW;
+        const drawX = bx + s.x * pw;
+        const drawY = by + ph - (s.y * ph) - drawH;
+        p.drawImage(img, { x: drawX, y: drawY, width: drawW, height: drawH });
       }
 
       embedAnnotationsIntoPdf(doc);
@@ -3237,6 +3657,7 @@
             pdfBytes = outBytes;
             docKey = `${baseName}_${pdfBytes.byteLength}`;
             signatures = [];
+            selectedSigId = "";
             freeTexts = [];
             selectedFtIds.clear();
             freeTextMode = "";
