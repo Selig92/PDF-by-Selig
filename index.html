@@ -3,7 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1120" />
   <title>PDF by Selig</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
   <style>
     :root {
       --bg: #0b1120; --surface: #111827; --surface-2: #172033; --surface-hover: #1e293b;
@@ -152,7 +156,6 @@
     .search-hit { position: absolute; border-radius: 2px; background: rgba(148, 163, 184, 0.45); mix-blend-mode: multiply; }
     .search-hit.current { background: rgba(100, 116, 139, 0.58); box-shadow: inset 0 -2px 0 #334155; }
 
-    /* Calque d'annotations au-dessus du texte libre (pointer-events: none) pour que les surlignages restent visibles partout */
     .anno-layer { position: absolute; inset: 0; pointer-events: none; z-index: 8; }
     .hl-rect { position: absolute; border-radius: 2px; pointer-events: none; mix-blend-mode: multiply; }
     .hl-rect.selected { outline: none; box-shadow: none; filter: saturate(1.28); }
@@ -672,7 +675,6 @@
     $("splitChunkSize").oninput = updateSplitInfo;
     $("splitChunkSize").onchange = () => { $("splitChunkSize").value = getSplitChunkSize(); updateSplitInfo(); };
 
-    // Encodage/décodage Base64 sans limite de pile (sûr sur iPadOS Safari & Chrome)
     function bytesToBase64(bytes) {
       const parts = new Array(bytes.length);
       for (let i = 0; i < bytes.length; i++) parts[i] = String.fromCharCode(bytes[i]);
@@ -1447,7 +1449,7 @@
     }
     const saveBytesWithPicker = (bytes, suggestedName) => saveFileWithPicker(bytes, suggestedName);
 
-    // --- Lecture robuste des données éditables embarquées (/SeligData en PDFRawStream + rétrocompatibilité /SeligAnnotations) ---
+    // --- Lecture robuste des données éditables embarquées (/SeligData en flux binaire + rétrocompatibilité) ---
     async function readEmbeddedSeligData(bytes) {
       if (!PDFDocument || !PDFName) return null;
       try {
@@ -2095,7 +2097,6 @@
       pruneEmptyFreeTexts();
       const doc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
 
-      // 1. Champs AcroForm (chaque champ protégé individuellement)
       try {
         const form = doc.getForm();
         for (const f of form.getFields()) {
@@ -2126,7 +2127,6 @@
         }
       }
 
-      // 2. Textes libres & croix
       if (freeTexts.length && StandardFonts && rgb) {
         const fontRegular = await doc.embedFont(StandardFonts.Helvetica), fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
         for (const ft of freeTexts) {
@@ -2157,7 +2157,6 @@
         }
       }
 
-      // 3. Signatures transparentes
       const serializedSigs = [];
       for (const s of signatures) {
         const p = pages[s.page - 1]; if (!p || !s.bytes) continue;
@@ -2179,7 +2178,6 @@
         }
       }
 
-      // 4. Surlignages & commentaires standard
       for (const hl of highlights) {
         const page = pages[hl.page - 1]; if (!page || !hl.rects?.length) continue;
         const { width, height } = page.getSize(), annots = getOrCreateAnnots(page), rgbArr = rgbaToPdfRgb(hl.color);
@@ -2202,7 +2200,6 @@
         })));
       }
 
-      // 5. Flux binaire /SeligData (aucune limite de taille, compatible grandes signatures)
       const storedFreeTexts = flatten ? [] : freeTexts, storedSigs = flatten ? [] : serializedSigs;
       const hasSeligMeta = !!(highlights.length || comments.length || customBookmarks.length || storedFreeTexts.length || storedSigs.length);
       doc.catalog.delete(PDFName.of("SeligAnnotations"));
@@ -2290,6 +2287,25 @@
       }
       loadFile(e.dataTransfer.files?.[0]);
     };
+
+    // --- PWA : Service Worker sans cache + ouverture PDF par défaut (ChromeOS Flex) ---
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch((err) => console.warn("SW :", err));
+    }
+
+    if ("launchQueue" in window && typeof window.launchQueue.setConsumer === "function") {
+      window.launchQueue.setConsumer(async (launchParams) => {
+        if (!launchParams?.files?.length) return;
+        try {
+          const handle = launchParams.files[0];
+          const file = await handle.getFile();
+          await loadFile(file, false, 1, handle);
+        } catch (err) {
+          console.error("Ouverture via launchQueue :", err);
+          setStatus("Erreur lors de l'ouverture du PDF");
+        }
+      });
+    }
   </script>
 </body>
 </html>

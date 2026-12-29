@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#132038" />
+      <stop offset="100%" stop-color="#0b1120" />
+    </linearGradient>
+    <linearGradient id="head" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#24344d" />
+      <stop offset="100%" stop-color="#172033" />
+    </linearGradient>
+    <linearGradient id="acc" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#0ea5e9" />
+    </linearGradient>
+  </defs>
+
+  
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+  <rect x="10" y="10" width="492" height="492" rx="104" fill="none" stroke="#38bdf8" stroke-opacity="0.22" stroke-width="4" />
+
+  
+  <line x1="256" y1="98" x2="256" y2="130" stroke="#38bdf8" stroke-width="12" stroke-linecap="round" />
+  <circle cx="256" cy="82" r="19" fill="url(#acc)" />
+  <circle cx="262" cy="76" r="5" fill="#e0f2fe" opacity="0.9" />
+
+  
+  <rect x="94" y="188" width="28" height="72" rx="13" fill="url(#acc)" />
+  <rect x="390" y="188" width="28" height="72" rx="13" fill="url(#acc)" />
+
+  
+  <rect x="126" y="128" width="260" height="194" rx="52" fill="url(#head)" stroke="#38bdf8" stroke-width="10" />
+
+  
+  <rect x="156" y="158" width="200" height="132" rx="30" fill="#09101d" />
+
+  
+  <circle cx="212" cy="208" r="21" fill="#38bdf8" />
+  <circle cx="219" cy="200" r="6" fill="#f0f9ff" />
+  <circle cx="300" cy="208" r="21" fill="#38bdf8" />
+  <circle cx="307" cy="200" r="6" fill="#f0f9ff" />
+
+  
+  <path d="M 222 250 Q 256 272 290 250" fill="none" stroke="#38bdf8" stroke-width="11" stroke-linecap="round" />
+
+  
+  <text x="256" y="416" text-anchor="middle" font-family="Inter, system-ui, -apple-system, &#39;Segoe UI&#39;, Roboto, Arial, sans-serif" font-size="56" font-weight="800" letter-spacing="-0.5">
+    <tspan fill="#38bdf8">PDF</tspan><tspan fill="#f1f5f9"> by Selig</tspan>
+  </text>
+</svg>
