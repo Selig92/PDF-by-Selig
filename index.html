@@ -232,6 +232,13 @@
     .ft-box.selected {
       outline: 1.5px solid #0284c7;
       background: rgba(56, 189, 248, 0.14);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.28);
+      z-index: 8;
+    }
+    .ft-box.multi-selected {
+      outline: 2px solid #f59e0b;
+      background: rgba(245, 158, 11, 0.16);
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.32);
       z-index: 8;
     }
     .ft-box.is-check { cursor: move; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -268,17 +275,17 @@
     }
 
     .sel-action-bar, .ft-bar {
-      position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
-      z-index: 65; display: none; align-items: center; gap: 7px; flex-wrap: wrap; justify-content: center;
+      position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+      z-index: 65; display: none; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center;
       max-width: 96vw;
-      padding: 7px 12px; border-radius: 999px;
+      padding: 7px 12px; border-radius: 20px;
       background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(12px);
       border: 1px solid var(--border-strong);
       box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
     }
     .sel-action-bar.visible, .ft-bar.visible { display: inline-flex; }
     .sel-action-bar .sep, .ft-bar .sep { width: 1px; height: 22px; background: var(--border-strong); }
-    .sel-action-bar button, .ft-bar button { border-radius: 999px; padding: 6px 11px; font-size: 12.5px; }
+    .sel-action-bar button, .ft-bar button { border-radius: 999px; padding: 6px 10px; font-size: 12.5px; }
     .sel-action-bar .color-dot, .ft-bar .color-dot {
       width: 24px; height: 24px; padding: 0; border-radius: 999px;
       border: 2px solid rgba(255, 255, 255, 0.55);
@@ -287,8 +294,20 @@
     }
     .sel-action-bar .color-dot:hover, .ft-bar .color-dot:hover { transform: scale(1.12); border-color: #fff; }
     .ft-bar .color-dot.active { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.45); }
-    .ft-bar-label { font-size: 12px; color: #fde68a; font-weight: 600; padding: 0 4px; }
+    .ft-bar-label { font-size: 12px; color: #fde68a; font-weight: 600; padding: 0 4px; white-space: nowrap; }
     .ft-bar-size { font-size: 12px; color: var(--text); min-width: 36px; text-align: center; font-variant-numeric: tabular-nums; }
+
+    .ft-align-group {
+      display: none; align-items: center; gap: 4px;
+    }
+    .ft-align-group.visible { display: inline-flex; }
+    .ft-bar button.align-btn {
+      width: 30px; height: 28px; padding: 0; border-radius: 7px;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: #e2e8f0;
+    }
+    .ft-bar button.align-btn:hover:not(:disabled) { color: #38bdf8; border-color: var(--accent); }
+    .ft-bar button.align-btn svg { width: 15px; height: 15px; display: block; }
 
     .anno-popover {
       position: fixed; z-index: 68; display: none; flex-direction: column; gap: 8px;
@@ -331,7 +350,7 @@
       header, .drawer-wrap, aside, .tooltip, .empty-state, .modal-backdrop, .textLayer, .page-bar, .field-box, .search-layer, .sel-action-bar, .ft-bar, .anno-popover, .ft-controls { display: none !important; }
       main { padding: 0; overflow: visible; background: none; }
       .page-wrap { box-shadow: none; transform: none !important; }
-      .ft-box { outline: none !important; background: transparent !important; }
+      .ft-box { outline: none !important; background: transparent !important; box-shadow: none !important; }
     }
   </style>
 </head>
@@ -480,7 +499,7 @@
                 <input id="ftColor" type="color" value="#1d4ed8" title="Autre couleur" />
               </div>
             </div>
-            <div class="hint">Clique sur la page pour poser. Déplace avec <strong>✥</strong>. Les textes seront gravés au clic sur <strong>💾 Sauver PDF</strong>.</div>
+            <div class="hint">Clique sur la page pour poser, glisse <strong>✥</strong> pour déplacer. <strong>Ctrl + clic</strong> (ou <strong>⊞ Multi</strong> sur tablette) pour sélectionner plusieurs champs et les aligner.</div>
             <div id="freeTextList"></div>
           </section>
 
@@ -553,6 +572,7 @@
 
   <div id="ftBar" class="ft-bar">
     <span id="ftBarLabel" class="ft-bar-label">✏️ Texte</span>
+    <button id="ftBarMulti" type="button" title="Activer la multi-sélection au toucher (ou Ctrl+clic sur ordinateur)" style="display:none;">⊞ Multi</button>
     <span class="sep"></span>
     <button id="ftBarSizeDec" type="button" title="Réduire la police">A−</button>
     <span id="ftBarSizeVal" class="ft-bar-size">12 pt</span>
@@ -563,8 +583,37 @@
     <button class="color-dot active" type="button" data-ft-bar-color="#1d4ed8" title="Bleu stylo" style="background:#1d4ed8;"></button>
     <button class="color-dot" type="button" data-ft-bar-color="#dc2626" title="Rouge" style="background:#dc2626;"></button>
     <input id="ftBarColor" type="color" value="#1d4ed8" title="Autre couleur" />
+
+    <span id="ftAlignGroup" class="ft-align-group">
+      <span class="sep"></span>
+      <button type="button" class="align-btn" data-align="left" title="Aligner à gauche">
+        <svg viewBox="0 0 16 16" fill="currentColor"><rect x="1.5" y="1.5" width="1.5" height="13"/><rect x="4.5" y="3.5" width="9" height="3" rx="0.8"/><rect x="4.5" y="9.5" width="5.5" height="3" rx="0.8"/></svg>
+      </button>
+      <button type="button" class="align-btn" data-align="centerX" title="Centrer horizontalement">
+        <svg viewBox="0 0 16 16" fill="currentColor"><rect x="7.25" y="1.5" width="1.5" height="13"/><rect x="2.5" y="3.5" width="11" height="3" rx="0.8"/><rect x="4.5" y="9.5" width="7" height="3" rx="0.8"/></svg>
+      </button>
+      <button type="button" class="align-btn" data-align="right" title="Aligner à droite">
+        <svg viewBox="0 0 16 16" fill="currentColor"><rect x="13" y="1.5" width="1.5" height="13"/><rect x="2.5" y="3.5" width="9" height="3" rx="0.8"/><rect x="6" y="9.5" width="5.5" height="3" rx="0.8"/></svg>
+      </button>
+      <button type="button" class="align-btn" data-align="top" title="Aligner en haut">
+        <svg viewBox="0 0 16 16" fill="currentColor"><rect x="1.5" y="1.5" width="13" height="1.5"/><rect x="3.5" y="4.5" width="3" height="9" rx="0.8"/><rect x="9.5" y="4.5" width="3" height="5.5" rx="0.8"/></svg>
+      </button>
+      <button type="button" class="align-btn" data-align="middleY" title="Aligner sur la même ligne (centre vertical)">
+        <svg viewBox="0 0 16 16" fill="currentColor"><rect x="1.5" y="7.25" width="13" height="1.5"/><rect x="3.5" y="2.5" width="3" height="11" rx="0.8"/><rect x="9.5" y="4.5" width="3" height="7" rx="0.8"/></svg>
+      </button>
+      <button type="button" class="align-btn" data-align="bottom" title="Aligner en bas (ligne de base)">
+        <svg viewBox="0 0 16 16" fill="currentColor"><rect x="1.5" y="13" width="13" height="1.5"/><rect x="3.5" y="2.5" width="3" height="9" rx="0.8"/><rect x="9.5" y="6" width="3" height="5.5" rx="0.8"/></svg>
+      </button>
+      <button type="button" class="align-btn" id="btnDistY" data-align="distY" title="Espacer uniformément à la verticale (3+ champs)">
+        <svg viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="1.5" width="12" height="1.4"/><rect x="4" y="6.3" width="8" height="3.4" rx="0.8"/><rect x="2" y="13.1" width="12" height="1.4"/></svg>
+      </button>
+      <button type="button" class="align-btn" id="btnDistX" data-align="distX" title="Espacer uniformément à l'horizontale (3+ champs)">
+        <svg viewBox="0 0 16 16" fill="currentColor"><rect x="1.5" y="2" width="1.4" height="12"/><rect x="6.3" y="4" width="3.4" height="8" rx="0.8"/><rect x="13.1" y="2" width="1.4" height="12"/></svg>
+      </button>
+    </span>
+
     <span class="sep"></span>
-    <button id="ftBarDelete" type="button" class="danger" title="Supprimer ce champ" style="display:none;">🗑️</button>
+    <button id="ftBarDelete" type="button" class="danger" title="Supprimer la sélection" style="display:none;">🗑️</button>
     <button id="ftBarDone" type="button" class="primary">✓ Terminer</button>
   </div>
 
@@ -637,7 +686,9 @@
     let sigMode = false, pendingSig = null, compressLevel = "medium";
     let freeTextMode = ""; // "" | "text" | "check"
     let ftDefaultSize = 12, ftDefaultColor = "#1d4ed8", ftDefaultBold = false;
-    let selectedFtId = "";
+    let selectedFtIds = new Set();
+    let ftMultiSelectMode = false;
+    let didDragFt = false;
     let hasUnsavedChanges = false, hasEmbeddedSelig = false;
     let highlights = [], comments = [], customBookmarks = [], signatures = [], freeTexts = [];
     let fieldWidgets = [], fieldValues = {}, focusedFieldKey = "";
@@ -677,6 +728,7 @@
 
     const clampScale = (v) => Math.min(3.5, Math.max(0.3, Math.round(v * 100) / 100));
     const clampFtSize = (v) => Math.min(48, Math.max(6, Math.round(Number(v) || 12)));
+    const clampNorm = (v) => Math.min(0.98, Math.max(0, v));
 
     function getSplitChunkSize() {
       const raw = parseInt($("splitChunkSize").value, 10);
@@ -1007,22 +1059,43 @@
       updateFreeTextBar();
     };
 
-    // --- Gestion des champs de texte libre & croix ---
-    function getSelectedFreeText() {
-      return freeTexts.find(f => f.id === selectedFtId) || null;
+    // --- Gestion des champs de texte libre, multi-sélection & alignement ---
+    function getSelectedFreeTexts() {
+      return freeTexts.filter(f => f.page === pageNum && selectedFtIds.has(f.id));
     }
 
-    function pruneEmptyFreeTexts(keepId = "") {
+    function getPrimarySelectedFreeText() {
+      const list = getSelectedFreeTexts();
+      return list.length ? list[list.length - 1] : null;
+    }
+
+    function syncSelectedBoxClasses() {
+      const isMulti = getSelectedFreeTexts().length > 1;
+      document.querySelectorAll(".ft-box").forEach(el => {
+        const isSel = selectedFtIds.has(el.dataset.ftId);
+        el.classList.toggle("selected", isSel);
+        el.classList.toggle("multi-selected", isSel && isMulti);
+      });
+    }
+
+    function pruneEmptyFreeTexts(keepSet = null) {
       const before = freeTexts.length;
-      freeTexts = freeTexts.filter(f => f.id === keepId || f.kind === "check" || (f.text && f.text.trim() !== ""));
+      freeTexts = freeTexts.filter(f =>
+        (keepSet && keepSet.has(f.id)) ||
+        f.kind === "check" ||
+        (f.text && f.text.trim() !== "")
+      );
       if (freeTexts.length !== before) {
-        if (selectedFtId && !freeTexts.some(f => f.id === selectedFtId)) selectedFtId = "";
+        const validIds = new Set(freeTexts.map(f => f.id));
+        for (const id of [...selectedFtIds]) {
+          if (!validIds.has(id)) selectedFtIds.delete(id);
+        }
         saveLocal();
       }
     }
 
     function syncFreeTextControlsUI() {
-      const active = getSelectedFreeText();
+      const active = getPrimarySelectedFreeText();
       const curSize = active ? active.size : ftDefaultSize;
       const curColor = active ? active.color : ftDefaultColor;
       const curBold = active ? !!active.bold : ftDefaultBold;
@@ -1037,6 +1110,7 @@
       $("ftBarSizeVal").textContent = `${curSize} pt`;
       $("ftBarColor").value = curColor;
       $("ftBarBold").classList.toggle("active", curBold);
+      $("ftBarMulti").classList.toggle("active", ftMultiSelectMode);
       document.querySelectorAll("#ftBar .color-dot").forEach(b => {
         b.classList.toggle("active", b.dataset.ftBarColor.toLowerCase() === curColor.toLowerCase());
       });
@@ -1044,56 +1118,190 @@
 
     function updateFreeTextBar() {
       const bar = $("ftBar");
-      const active = getSelectedFreeText();
-      if (!pdfDoc || (!freeTextMode && !active)) {
+      const selList = getSelectedFreeTexts();
+      const count = selList.length;
+      const primary = count ? selList[count - 1] : null;
+      const pageCountFt = freeTexts.filter(f => f.page === pageNum).length;
+
+      if (!pdfDoc || (!freeTextMode && count === 0)) {
+        ftMultiSelectMode = false;
         bar.classList.remove("visible");
         syncFreeTextControlsUI();
         return;
       }
-      if (freeTextMode === "check") $("ftBarLabel").textContent = "☑️ Pose croix";
-      else if (freeTextMode === "text") $("ftBarLabel").textContent = "✏️ Pose texte";
-      else $("ftBarLabel").textContent = active?.kind === "check" ? "☑️ Croix" : "✏️ Texte";
-      $("ftBarDelete").style.display = active ? "inline-flex" : "none";
+
+      if (count > 1) {
+        $("ftBarLabel").textContent = `⊞ ${count} champs`;
+      } else if (freeTextMode === "check") {
+        $("ftBarLabel").textContent = "☑️ Pose croix";
+      } else if (freeTextMode === "text") {
+        $("ftBarLabel").textContent = "✏️ Pose texte";
+      } else {
+        $("ftBarLabel").textContent = primary?.kind === "check" ? "☑️ Croix" : "✏️ Texte";
+      }
+
+      $("ftBarMulti").style.display = (pageCountFt >= 2 && (count >= 1 || ftMultiSelectMode)) ? "inline-flex" : "none";
+      $("ftAlignGroup").classList.toggle("visible", count >= 2);
+      $("btnDistY").disabled = count < 3;
+      $("btnDistX").disabled = count < 3;
+      $("ftBarDelete").style.display = count >= 1 ? "inline-flex" : "none";
+
       syncFreeTextControlsUI();
       bar.classList.add("visible");
     }
 
     function applyFreeTextStyle({ size, color, bold }) {
-      const active = getSelectedFreeText();
+      const selList = getSelectedFreeTexts();
       if (size !== undefined) {
         const s = clampFtSize(size);
         ftDefaultSize = s;
-        if (active) active.size = s;
+        selList.forEach(ft => { ft.size = s; });
       }
       if (color !== undefined) {
         ftDefaultColor = color;
-        if (active) active.color = color;
+        selList.forEach(ft => { ft.color = color; });
       }
       if (bold !== undefined) {
         ftDefaultBold = !!bold;
-        if (active) active.bold = !!bold;
+        selList.forEach(ft => { ft.bold = !!bold; });
       }
-      if (active) {
+      if (selList.length) {
         markDirty();
         saveLocal();
-        const box = document.querySelector(`.ft-box[data-ft-id="${active.id}"]`);
-        if (box) {
-          box.style.fontSize = `${active.size * scale}px`;
-          box.style.color = active.color;
-          box.style.fontWeight = active.bold ? "700" : "400";
+        for (const ft of selList) {
+          const box = document.querySelector(`.ft-box[data-ft-id="${ft.id}"]`);
+          if (box) {
+            box.style.fontSize = `${ft.size * scale}px`;
+            box.style.color = ft.color;
+            box.style.fontWeight = ft.bold ? "700" : "400";
+          }
         }
         renderFreeTextList();
       }
       syncFreeTextControlsUI();
     }
 
+    function alignSelectedFreeTexts(mode) {
+      const selList = getSelectedFreeTexts();
+      if (selList.length < 2) return;
+      const w = pageCssWidth || $("pageWrap").clientWidth || 1;
+      const h = pageCssHeight || $("pageWrap").clientHeight || 1;
+
+      const items = selList.map(ft => {
+        const el = document.querySelector(`.ft-box[data-ft-id="${ft.id}"]`);
+        const nw = (el ? el.offsetWidth : 20) / w;
+        const nh = (el ? el.offsetHeight : (ft.size * scale * 1.2)) / h;
+        return { ft, el, nw, nh };
+      });
+
+      if (mode === "left") {
+        const minX = Math.min(...items.map(i => i.ft.x));
+        items.forEach(i => { i.ft.x = clampNorm(minX); });
+      } else if (mode === "centerX") {
+        const minX = Math.min(...items.map(i => i.ft.x));
+        const maxR = Math.max(...items.map(i => i.ft.x + i.nw));
+        const midX = (minX + maxR) / 2;
+        items.forEach(i => { i.ft.x = clampNorm(midX - i.nw / 2); });
+      } else if (mode === "right") {
+        const maxR = Math.max(...items.map(i => i.ft.x + i.nw));
+        items.forEach(i => { i.ft.x = clampNorm(maxR - i.nw); });
+      } else if (mode === "top") {
+        const minY = Math.min(...items.map(i => i.ft.y));
+        items.forEach(i => { i.ft.y = clampNorm(minY); });
+      } else if (mode === "middleY") {
+        const minY = Math.min(...items.map(i => i.ft.y));
+        const maxB = Math.max(...items.map(i => i.ft.y + i.nh));
+        const midY = (minY + maxB) / 2;
+        items.forEach(i => { i.ft.y = clampNorm(midY - i.nh / 2); });
+      } else if (mode === "bottom") {
+        const maxB = Math.max(...items.map(i => i.ft.y + i.nh));
+        items.forEach(i => { i.ft.y = clampNorm(maxB - i.nh); });
+      } else if (mode === "distY" && items.length >= 3) {
+        const sorted = [...items].sort((a, b) => a.ft.y - b.ft.y);
+        const first = sorted[0];
+        const last = sorted[sorted.length - 1];
+        const totalSpan = (last.ft.y + last.nh) - first.ft.y;
+        const sumH = sorted.reduce((acc, i) => acc + i.nh, 0);
+        if (totalSpan >= sumH) {
+          const gap = (totalSpan - sumH) / (sorted.length - 1);
+          let curY = first.ft.y;
+          sorted.forEach((item, idx) => {
+            if (idx > 0 && idx < sorted.length - 1) item.ft.y = clampNorm(curY);
+            curY += item.nh + gap;
+          });
+        } else {
+          const firstMid = first.ft.y + first.nh / 2;
+          const lastMid = last.ft.y + last.nh / 2;
+          const step = (lastMid - firstMid) / (sorted.length - 1);
+          sorted.forEach((item, idx) => {
+            if (idx > 0 && idx < sorted.length - 1) item.ft.y = clampNorm(firstMid + idx * step - item.nh / 2);
+          });
+        }
+      } else if (mode === "distX" && items.length >= 3) {
+        const sorted = [...items].sort((a, b) => a.ft.x - b.ft.x);
+        const first = sorted[0];
+        const last = sorted[sorted.length - 1];
+        const totalSpan = (last.ft.x + last.nw) - first.ft.x;
+        const sumW = sorted.reduce((acc, i) => acc + i.nw, 0);
+        if (totalSpan >= sumW) {
+          const gap = (totalSpan - sumW) / (sorted.length - 1);
+          let curX = first.ft.x;
+          sorted.forEach((item, idx) => {
+            if (idx > 0 && idx < sorted.length - 1) item.ft.x = clampNorm(curX);
+            curX += item.nw + gap;
+          });
+        } else {
+          const firstMid = first.ft.x + first.nw / 2;
+          const lastMid = last.ft.x + last.nw / 2;
+          const step = (lastMid - firstMid) / (sorted.length - 1);
+          sorted.forEach((item, idx) => {
+            if (idx > 0 && idx < sorted.length - 1) item.ft.x = clampNorm(firstMid + idx * step - item.nw / 2);
+          });
+        }
+      } else {
+        return;
+      }
+
+      for (const i of items) {
+        if (i.el) {
+          i.el.style.left = `${i.ft.x * w}px`;
+          i.el.style.top = `${i.ft.y * h}px`;
+        }
+      }
+      markDirty();
+      saveLocal();
+      const labels = {
+        left: "Alignés à gauche",
+        centerX: "Centrés horizontalement",
+        right: "Alignés à droite",
+        top: "Alignés en haut",
+        middleY: "Alignés sur la même ligne",
+        bottom: "Alignés en bas",
+        distY: "Espacés verticalement",
+        distX: "Espacés horizontalement"
+      };
+      setStatus(`${labels[mode] || "Alignés"} (${items.length} champs)`);
+    }
+
     function deleteFreeTextById(id) {
       freeTexts = freeTexts.filter(f => f.id !== id);
-      if (selectedFtId === id) selectedFtId = "";
+      selectedFtIds.delete(id);
       markDirty();
       saveLocal();
       renderFreeTexts();
       updateFreeTextBar();
+    }
+
+    function deleteSelectedFreeTexts() {
+      const selIds = new Set(getSelectedFreeTexts().map(f => f.id));
+      if (!selIds.size) return;
+      freeTexts = freeTexts.filter(f => !selIds.has(f.id));
+      selIds.forEach(id => selectedFtIds.delete(id));
+      markDirty();
+      saveLocal();
+      renderFreeTexts();
+      updateFreeTextBar();
+      setStatus(`${selIds.size} champ(s) supprimé(s)`);
     }
 
     function renderFreeTextList() {
@@ -1106,7 +1314,7 @@
       const sorted = [...freeTexts].sort((a, b) => a.page - b.page);
       for (const ft of sorted) {
         const row = document.createElement("div");
-        row.className = "item" + (ft.id === selectedFtId ? " selected" : "");
+        row.className = "item" + (selectedFtIds.has(ft.id) ? " selected" : "");
         const sw = document.createElement("span");
         sw.className = "swatch";
         sw.style.background = ft.color;
@@ -1116,14 +1324,22 @@
         const preview = (ft.text || "").replace(/\s+/g, " ").trim() || "(vide)";
         lbl.textContent = `p.${ft.page} — ${ft.kind === "check" ? "☑️ " : ""}${preview}`;
         lbl.title = lbl.textContent;
-        lbl.onclick = async () => {
-          selectedFtId = ft.id;
+        lbl.onclick = async (e) => {
+          const isAdditive = e.ctrlKey || e.metaKey || ftMultiSelectMode;
           if (ft.page !== pageNum) {
+            selectedFtIds = new Set([ft.id]);
             pageNum = ft.page;
             await renderPage();
             showPageBar();
+          } else if (isAdditive) {
+            if (selectedFtIds.has(ft.id)) selectedFtIds.delete(ft.id);
+            else selectedFtIds.add(ft.id);
+            syncSelectedBoxClasses();
+            renderFreeTextList();
           } else {
-            renderFreeTexts();
+            selectedFtIds = new Set([ft.id]);
+            syncSelectedBoxClasses();
+            renderFreeTextList();
           }
           updateFreeTextBar();
         };
@@ -1144,10 +1360,15 @@
       const h = pageCssHeight || $("pageWrap").clientHeight || 0;
       if (!w || !h) { renderFreeTextList(); return; }
 
-      for (const ft of freeTexts.filter(x => x.page === pageNum)) {
+      const pageFts = freeTexts.filter(x => x.page === pageNum);
+      const isMulti = pageFts.filter(x => selectedFtIds.has(x.id)).length > 1;
+
+      for (const ft of pageFts) {
+        const isSel = selectedFtIds.has(ft.id);
         const box = document.createElement("div");
         box.className = "ft-box"
-          + (ft.id === selectedFtId ? " selected" : "")
+          + (isSel ? " selected" : "")
+          + (isSel && isMulti ? " multi-selected" : "")
           + (ft.kind === "check" ? " is-check" : "");
         box.dataset.ftId = ft.id;
         box.style.left = `${ft.x * w}px`;
@@ -1163,7 +1384,7 @@
         handle.type = "button";
         handle.className = "ft-handle";
         handle.textContent = "✥";
-        handle.title = "Glisser pour déplacer";
+        handle.title = "Glisser pour déplacer (déplace tout le groupe si multi-sélection)";
 
         const del = document.createElement("button");
         del.type = "button";
@@ -1183,9 +1404,13 @@
           content.contentEditable = "true";
           content.spellcheck = false;
           content.addEventListener("focus", () => {
-            if (selectedFtId !== ft.id) {
-              selectedFtId = ft.id;
-              document.querySelectorAll(".ft-box").forEach(el => el.classList.toggle("selected", el.dataset.ftId === ft.id));
+            if (ftMultiSelectMode) {
+              content.blur();
+              return;
+            }
+            if (!(selectedFtIds.size === 1 && selectedFtIds.has(ft.id))) {
+              selectedFtIds = new Set([ft.id]);
+              syncSelectedBoxClasses();
               renderFreeTextList();
             }
             updateFreeTextBar();
@@ -1209,14 +1434,33 @@
           });
         }
 
-        // Glisser-déposer fluide (souris + tactile iPad/smartphone)
+        // Empêcher la prise de focus texte lors d'un Ctrl+clic (ou mode Multi)
+        box.addEventListener("mousedown", (e) => {
+          if (e.ctrlKey || e.metaKey || ftMultiSelectMode) {
+            e.preventDefault();
+          }
+        });
+
+        // Glisser-déposer fluide (individuel ou groupé si multi-sélection)
         const startDrag = (e) => {
           if (e.button !== undefined && e.button !== 0) return;
+          if (e.ctrlKey || e.metaKey) return;
           e.preventDefault();
           e.stopPropagation();
-          selectedFtId = ft.id;
-          document.querySelectorAll(".ft-box").forEach(el => el.classList.toggle("selected", el.dataset.ftId === ft.id));
-          updateFreeTextBar();
+
+          if (!selectedFtIds.has(ft.id)) {
+            selectedFtIds = new Set([ft.id]);
+            syncSelectedBoxClasses();
+            renderFreeTextList();
+            updateFreeTextBar();
+          }
+
+          const dragList = getSelectedFreeTexts().map(item => ({
+            ft: item,
+            el: document.querySelector(`.ft-box[data-ft-id="${item.id}"]`),
+            startX: item.x,
+            startY: item.y
+          }));
 
           const dragTarget = e.currentTarget;
           if (dragTarget.setPointerCapture) {
@@ -1224,24 +1468,39 @@
           }
           const startClientX = e.clientX;
           const startClientY = e.clientY;
-          const startX = ft.x;
-          const startY = ft.y;
+          let moved = false;
+
+          const minDx = Math.max(...dragList.map(d => -d.startX));
+          const maxDx = Math.min(...dragList.map(d => 0.98 - d.startX));
+          const minDy = Math.max(...dragList.map(d => -d.startY));
+          const maxDy = Math.min(...dragList.map(d => 0.98 - d.startY));
 
           const onMove = (ev) => {
+            if (Math.hypot(ev.clientX - startClientX, ev.clientY - startClientY) > 3) moved = true;
             const curW = pageCssWidth || $("pageWrap").clientWidth || 1;
             const curH = pageCssHeight || $("pageWrap").clientHeight || 1;
-            ft.x = Math.min(0.98, Math.max(0, startX + (ev.clientX - startClientX) / curW));
-            ft.y = Math.min(0.98, Math.max(0, startY + (ev.clientY - startClientY) / curH));
-            box.style.left = `${ft.x * curW}px`;
-            box.style.top = `${ft.y * curH}px`;
+            const dx = Math.min(maxDx, Math.max(minDx, (ev.clientX - startClientX) / curW));
+            const dy = Math.min(maxDy, Math.max(minDy, (ev.clientY - startClientY) / curH));
+            for (const d of dragList) {
+              d.ft.x = d.startX + dx;
+              d.ft.y = d.startY + dy;
+              if (d.el) {
+                d.el.style.left = `${d.ft.x * curW}px`;
+                d.el.style.top = `${d.ft.y * curH}px`;
+              }
+            }
           };
 
           const onUp = () => {
             window.removeEventListener("pointermove", onMove);
             window.removeEventListener("pointerup", onUp);
             window.removeEventListener("pointercancel", onUp);
-            markDirty();
-            saveLocal();
+            if (moved) {
+              didDragFt = true;
+              setTimeout(() => { didDragFt = false; }, 80);
+              markDirty();
+              saveLocal();
+            }
           };
 
           window.addEventListener("pointermove", onMove);
@@ -1258,8 +1517,21 @@
           e.stopPropagation();
           showPageBar();
           hideAnnoPopover();
-          selectedFtId = ft.id;
-          document.querySelectorAll(".ft-box").forEach(el => el.classList.toggle("selected", el.dataset.ftId === ft.id));
+          if (didDragFt) return;
+
+          const isAdditive = e.ctrlKey || e.metaKey || ftMultiSelectMode;
+          if (isAdditive) {
+            e.preventDefault();
+            if (document.activeElement?.isContentEditable) document.activeElement.blur();
+            window.getSelection()?.removeAllRanges();
+            if (selectedFtIds.has(ft.id)) selectedFtIds.delete(ft.id);
+            else selectedFtIds.add(ft.id);
+            const cnt = getSelectedFreeTexts().length;
+            if (cnt >= 2) setStatus(`${cnt} champs sélectionnés — choisis un alignement`);
+          } else {
+            selectedFtIds = new Set([ft.id]);
+          }
+          syncSelectedBoxClasses();
           updateFreeTextBar();
           renderFreeTextList();
         });
@@ -1282,35 +1554,51 @@
       renderFreeTextList();
     }
 
-    // Boutons de pose & réglages Texte libre (tiroir + barre flottante)
+    // Boutons de pose, réglages & alignement Texte libre
     $("btnAddFreeText").onclick = () => {
       sigMode = false;
+      ftMultiSelectMode = false;
       freeTextMode = freeTextMode === "text" ? "" : "text";
       setCursorMode();
       setStatus(freeTextMode ? "Mode texte libre — clique sur la page" : "Mode texte libre désactivé");
     };
     $("btnAddCheck").onclick = () => {
       sigMode = false;
+      ftMultiSelectMode = false;
       freeTextMode = freeTextMode === "check" ? "" : "check";
       setCursorMode();
       setStatus(freeTextMode ? "Mode croix (X) — clique sur les cases" : "Mode croix désactivé");
     };
 
     const preventFocusLoss = (el) => el.addEventListener("mousedown", (e) => e.preventDefault());
-    ["ftSizeDec","ftSizeInc","ftBold","ftBarSizeDec","ftBarSizeInc","ftBarBold","ftBarDelete","ftBarDone"].forEach(id => preventFocusLoss($(id)));
-    document.querySelectorAll(".ft-swatch, #ftBar .color-dot").forEach(preventFocusLoss);
+    ["ftSizeDec","ftSizeInc","ftBold","ftBarSizeDec","ftBarSizeInc","ftBarBold","ftBarMulti","ftBarDelete","ftBarDone"].forEach(id => preventFocusLoss($(id)));
+    document.querySelectorAll(".ft-swatch, #ftBar .color-dot, #ftAlignGroup .align-btn").forEach(preventFocusLoss);
+
+    $("ftBarMulti").onclick = () => {
+      ftMultiSelectMode = !ftMultiSelectMode;
+      if (ftMultiSelectMode && document.activeElement?.isContentEditable) {
+        document.activeElement.blur();
+      }
+      syncFreeTextControlsUI();
+      setStatus(ftMultiSelectMode ? "Multi-sélection active — touche plusieurs champs" : "Multi-sélection désactivée");
+    };
+
+    document.querySelectorAll("#ftAlignGroup .align-btn").forEach(btn => {
+      btn.onclick = () => alignSelectedFreeTexts(btn.dataset.align);
+    });
 
     $("ftSizeDec").onclick = $("ftBarSizeDec").onclick = () => {
-      const cur = getSelectedFreeText()?.size ?? ftDefaultSize;
+      const cur = getPrimarySelectedFreeText()?.size ?? ftDefaultSize;
       applyFreeTextStyle({ size: cur - 1 });
     };
     $("ftSizeInc").onclick = $("ftBarSizeInc").onclick = () => {
-      const cur = getSelectedFreeText()?.size ?? ftDefaultSize;
+      const cur = getPrimarySelectedFreeText()?.size ?? ftDefaultSize;
       applyFreeTextStyle({ size: cur + 1 });
     };
     $("ftSize").oninput = () => applyFreeTextStyle({ size: $("ftSize").value });
     $("ftBold").onclick = $("ftBarBold").onclick = () => {
-      const cur = getSelectedFreeText() ? !!getSelectedFreeText().bold : ftDefaultBold;
+      const primary = getPrimarySelectedFreeText();
+      const cur = primary ? !!primary.bold : ftDefaultBold;
       applyFreeTextStyle({ bold: !cur });
     };
     document.querySelectorAll(".ft-swatch").forEach(b => {
@@ -1321,13 +1609,12 @@
     });
     $("ftColor").oninput = (e) => applyFreeTextStyle({ color: e.target.value });
     $("ftBarColor").oninput = (e) => applyFreeTextStyle({ color: e.target.value });
-    $("ftBarDelete").onclick = () => {
-      if (selectedFtId) deleteFreeTextById(selectedFtId);
-    };
+    $("ftBarDelete").onclick = deleteSelectedFreeTexts;
     $("ftBarDone").onclick = () => {
       pruneEmptyFreeTexts();
       freeTextMode = "";
-      selectedFtId = "";
+      ftMultiSelectMode = false;
+      selectedFtIds.clear();
       if (document.activeElement?.isContentEditable) document.activeElement.blur();
       setCursorMode();
       renderFreeTexts();
@@ -1347,7 +1634,8 @@
     function closeCurrentPdf() {
       pdfBytes = null; pdfDoc = null; currentFileHandle = null;
       docKey = ""; baseName = "document"; pageNum = 1; pageCssWidth = 0; pageCssHeight = 0;
-      sigMode = false; pendingSig = null; freeTextMode = ""; selectedFtId = "";
+      sigMode = false; pendingSig = null; freeTextMode = ""; ftMultiSelectMode = false;
+      selectedFtIds.clear();
       hasUnsavedChanges = false; hasEmbeddedSelig = false;
       highlights = []; comments = []; customBookmarks = []; signatures = []; freeTexts = [];
       fieldWidgets = []; fieldValues = {}; focusedFieldKey = "";
@@ -1551,7 +1839,7 @@
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") { e.preventDefault(); $("btnDrawer").click(); return; }
       if (e.key === "Escape") {
         hideAnnoPopover();
-        if (freeTextMode || selectedFtId) {
+        if (freeTextMode || selectedFtIds.size) {
           $("ftBarDone").click();
         }
       }
@@ -1566,9 +1854,9 @@
       const activeEl = document.activeElement;
       const tag = activeEl?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || activeEl?.isContentEditable) return;
-      if ((e.key === "Delete" || e.key === "Backspace") && selectedFtId) {
+      if ((e.key === "Delete" || e.key === "Backspace") && getSelectedFreeTexts().length) {
         e.preventDefault();
-        deleteFreeTextById(selectedFtId);
+        deleteSelectedFreeTexts();
         return;
       }
       if ((e.key === "Delete" || e.key === "Backspace") && selectedHlId) {
@@ -1732,7 +2020,8 @@
         if (!keepAnnotations) {
           currentFileHandle = fileHandle || null;
           freeTextMode = "";
-          selectedFtId = "";
+          ftMultiSelectMode = false;
+          selectedFtIds.clear();
         }
         baseName = (file.name || "document").replace(/\.pdf$/i, "");
         pdfBytes = bytes;
@@ -1790,6 +2079,13 @@
       pageNum = Math.min(Math.max(1, pageNum), pdfDoc.numPages);
       $("pageInput").value = pageNum;
       syncZoomSelect();
+
+      // Ne conserver dans la sélection que les champs de la page active
+      const pageFtIds = new Set(freeTexts.filter(f => f.page === pageNum).map(f => f.id));
+      for (const id of [...selectedFtIds]) {
+        if (!pageFtIds.has(id)) selectedFtIds.delete(id);
+      }
+
       const page = await pdfDoc.getPage(pageNum);
       const vp = page.getViewport({ scale });
 
@@ -1862,6 +2158,7 @@
       renderAnnotations();
       renderFormOverlay(vp);
       renderFreeTexts();
+      updateFreeTextBar();
       renderCommentList();
     }
 
@@ -2451,6 +2748,7 @@
     };
     $("btnSig").onclick = () => {
       freeTextMode = "";
+      ftMultiSelectMode = false;
       sigMode = !sigMode;
       setCursorMode();
     };
@@ -2491,7 +2789,7 @@
           bold: isCheck ? true : ftDefaultBold,
           kind: isCheck ? "check" : "text"
         });
-        selectedFtId = id;
+        selectedFtIds = new Set([id]);
         markDirty();
         saveLocal();
         renderFreeTexts(isCheck ? "" : id);
@@ -2500,9 +2798,10 @@
         return;
       }
 
-      if (selectedFtId) {
+      if (selectedFtIds.size && !(e.ctrlKey || e.metaKey)) {
         pruneEmptyFreeTexts();
-        selectedFtId = "";
+        selectedFtIds.clear();
+        ftMultiSelectMode = false;
         renderFreeTexts();
         updateFreeTextBar();
       }
@@ -2891,7 +3190,6 @@
         form.flatten();
       } catch {}
 
-      // Incrustation vectorielle des textes libres et croix
       if (freeTexts.length && StandardFonts && rgb) {
         const fontRegular = await doc.embedFont(StandardFonts.Helvetica);
         const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -2940,8 +3238,9 @@
             docKey = `${baseName}_${pdfBytes.byteLength}`;
             signatures = [];
             freeTexts = [];
-            selectedFtId = "";
+            selectedFtIds.clear();
             freeTextMode = "";
+            ftMultiSelectMode = false;
             hasEmbeddedSelig = true;
             hasUnsavedChanges = false;
             saveLocal();
