@@ -452,9 +452,10 @@
             </div>
             <div class="row">
               <select id="geminiModelSelect" title="Modèle Gemini utilisé">
-                <option value="gemini-2.5-flash" selected>Gemini 2.5 Flash (recommandé)</option>
-                <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite (rapide)</option>
-                <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
+                <option value="gemini-3.5-flash-lite" selected>Gemini 3.5 Flash-Lite (rapide, recommandé)</option>
+                <option value="gemini-helium">Gemini Helium (polyvalent)</option>
+                <option value="gemini-4-hydrogen">Gemini 4 Hydrogen</option>
+                <option value="gemini-3.8-flash">Gemini 3.8 Flash</option>
               </select>
             </div>
             <div class="row">
@@ -742,7 +743,7 @@
     let pageBarTimer = null, tooltipTouchTimer = null, pendingSelection = null;
 
     // Opacité du surlignage réduite de 20% (0.45 -> 0.36), appliquée rétroactivement
-    const HL_OPACITY = 0.25;
+    const HL_OPACITY = 0.36;
     const HL_COLORS = {
       yellow: `rgba(250,204,21,${HL_OPACITY})`,
       green:  `rgba(74,222,128,${HL_OPACITY})`,
@@ -757,7 +758,9 @@
 
     const GEMINI_KEY_STORAGE = "selig_gemini_api_key";
     const GEMINI_MODEL_STORAGE = "selig_gemini_model";
-    const GEMINI_FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+    const GEMINI_DEFAULT_MODEL = "gemini-3.5-flash-lite";
+    const GEMINI_FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-helium", "gemini-4-hydrogen", "gemini-3.8-flash"];
+    const GEMINI_RETIRED_MODELS = new Set(["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-1.5-flash"]);
 
     const DOC_BUTTON_IDS = [
       "prevPage","nextPage","pageInput","zoomOut","zoomSelect","zoomIn","btnFitPage","btnFitWidth",
@@ -844,12 +847,23 @@
 
     // --- Configuration clé API Gemini en localStorage ---
     const getGeminiApiKey = () => (localStorage.getItem(GEMINI_KEY_STORAGE) || "").trim();
-    const getGeminiModel = () => localStorage.getItem(GEMINI_MODEL_STORAGE) || "gemini-2.5-flash";
+    function getGeminiModel() {
+      const saved = (localStorage.getItem(GEMINI_MODEL_STORAGE) || "").trim();
+      if (!saved || GEMINI_RETIRED_MODELS.has(saved)) {
+        localStorage.setItem(GEMINI_MODEL_STORAGE, GEMINI_DEFAULT_MODEL);
+        return GEMINI_DEFAULT_MODEL;
+      }
+      return saved;
+    }
 
     function syncGeminiKeyUI() {
       const key = getGeminiApiKey(), model = getGeminiModel();
       $("geminiApiKeyInput").value = key;
-      if ([...$("geminiModelSelect").options].some(o => o.value === model)) $("geminiModelSelect").value = model;
+      const sel = $("geminiModelSelect");
+      if (![...sel.options].some(o => o.value === model)) {
+        const opt = document.createElement("option"); opt.value = model; opt.textContent = model; sel.appendChild(opt);
+      }
+      sel.value = model;
       const badge = $("geminiKeyBadge");
       badge.textContent = key ? "● Active (locale)" : "Non configurée";
       badge.className = key ? "hint gemini-dot-ok" : "hint gemini-dot-off";
@@ -1561,7 +1575,7 @@
     $("deleteCommentModal").onclick = () => { const del = commentModalDelete; closeCommentModal(); if (del) del(); };
     $("commentModalInput").addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") $("saveCommentModal").click(); if (e.key === "Escape") closeCommentModal(); });
 
-    // --- Intégration Gemini : extraction du contexte + appel API + sauvegarde en commentaire ---
+    // --- Intégration Gemini : extraction du contexte + détection auto de modèle + sauvegarde en commentaire ---
     function extractSelectionContext(sel, selectedText) {
       const fullPageText = pageSpanMap.map(s => s.span.textContent || "").join(" ").replace(/\s+/g, " ").trim();
       const windowChars = 360;
@@ -1591,6 +1605,29 @@
       return "";
     }
 
+    async function discoverGeminiModels(apiKey, signal) {
+      try {
+        const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=100", {
+          headers: { "x-goog-api-key": apiKey }, signal
+        });
+        if (!res.ok) return [];
+        const data = await res.json();
+        const excludeRe = /(embedding|imagen|veo|lyria|tts|audio|image|live|transcribe|robotics|decision|computer-use|deep-research|aqa)/i;
+        const candidates = (data?.models || [])
+          .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent"))
+          .map(m => String(m.name || "").replace(/^models\//, ""))
+          .filter(id => id.startsWith("gemini-") && !excludeRe.test(id));
+        const rank = (id) => {
+          if (id.includes("flash-lite")) return 1;
+          if (id.includes("helium")) return 2;
+          if (id.includes("hydrogen")) return 3;
+          if (id.includes("flash")) return 4;
+          return 5;
+        };
+        return [...new Set(candidates)].sort((a, b) => rank(a) - rank(b));
+      } catch { return []; }
+    }
+
     function closeGeminiModal() {
       if (geminiAbortCtrl) { geminiAbortCtrl.abort(); geminiAbortCtrl = null; }
       $("geminiModal").classList.remove("open"); geminiRequestPayload = null;
@@ -1611,7 +1648,8 @@
       if (geminiAbortCtrl) geminiAbortCtrl.abort();
       geminiAbortCtrl = new AbortController();
 
-      const preferred = getGeminiModel(), modelsToTry = [preferred, ...GEMINI_FALLBACK_MODELS.filter(m => m !== preferred)];
+      const preferred = getGeminiModel();
+      const modelsToTry = [preferred, ...GEMINI_FALLBACK_MODELS.filter(m => m !== preferred)];
       const promptLines = [
         "Tu es un assistant pédagogique concis qui aide un lecteur à comprendre un document PDF.",
         "Explique ou définis en français le passage sélectionné ci-dessous de manière claire, juste et accessible pour un novice.",
@@ -1620,42 +1658,66 @@
       ];
       if (payload.context) promptLines.push(`\nContexte autour du passage (page ${payload.page}) :\n"""\n${payload.context}\n"""`);
       promptLines.push(`\nPassage sélectionné à expliquer :\n"""\n${payload.text}\n"""`);
+      const promptText = promptLines.join("\n");
 
-      let lastErrMsg = "Impossible de joindre l'API Gemini.", answerText = "", usedModel = preferred;
-      for (const model of modelsToTry) {
-        try {
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-            signal: geminiAbortCtrl.signal,
-            body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: promptLines.join("\n") }] }], generationConfig: { temperature: 0.3, maxOutputTokens: 320 } })
-          });
-          if (!res.ok) {
-            let apiMsg = ""; try { apiMsg = (await res.json())?.error?.message || ""; } catch {}
-            if (res.status === 404) { lastErrMsg = `Modèle ${model} indisponible.`; continue; }
-            if (res.status === 400 || res.status === 401 || res.status === 403) {
-              lastErrMsg = `Clé API refusée ou invalide (${res.status}). Vérifie ta clé dans AI Studio.${apiMsg ? " " + apiMsg : ""}`;
-              setupEl.style.display = "flex"; $("geminiModalKeyInput").value = apiKey; break;
+      const tryModelList = async (list) => {
+        let lastErr = "Impossible de joindre l'API Gemini.", fatalKey = false;
+        for (const model of list) {
+          try {
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+              signal: geminiAbortCtrl.signal,
+              body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: promptText }] }], generationConfig: { maxOutputTokens: 2048 } })
+            });
+            if (!res.ok) {
+              let apiMsg = ""; try { apiMsg = (await res.json())?.error?.message || ""; } catch {}
+              if (res.status === 404) { lastErr = `Modèle ${model} indisponible.`; continue; }
+              if (res.status === 429) { lastErr = `Quota atteint sur ${model} (niveau gratuit).`; continue; }
+              if (res.status === 400 || res.status === 401 || res.status === 403) {
+                lastErr = `Clé API refusée ou invalide (${res.status}). Vérifie ta clé dans AI Studio.${apiMsg ? " " + apiMsg : ""}`;
+                fatalKey = true; break;
+              }
+              lastErr = `Erreur API (${res.status})${apiMsg ? " : " + apiMsg : ""}`; break;
             }
-            if (res.status === 429) { lastErrMsg = "Quota temporairement atteint (niveau gratuit). Réessaie dans quelques instants."; break; }
-            lastErrMsg = `Erreur API (${res.status})${apiMsg ? " : " + apiMsg : ""}`; break;
+            const data = await res.json(), parts = data?.candidates?.[0]?.content?.parts || [];
+            const visible = parts.filter(p => !p.thought && typeof p.text === "string").map(p => p.text).join("").trim();
+            if (visible) return { ok: true, text: visible, model };
+            lastErr = `Gemini (${model}) n'a pas renvoyé de texte pour ce passage.`;
+          } catch (err) {
+            if (err?.name === "AbortError") return { aborted: true };
+            lastErr = "Erreur réseau (vérifie la connexion Internet)."; break;
           }
-          const data = await res.json(), parts = data?.candidates?.[0]?.content?.parts || [];
-          answerText = parts.map(p => p.text || "").join("").trim();
-          if (answerText) { usedModel = model; break; }
-          lastErrMsg = "Gemini n'a pas renvoyé de texte pour ce passage."; break;
-        } catch (err) {
-          if (err?.name === "AbortError") return;
-          lastErrMsg = "Erreur réseau (vérifie la connexion Internet)."; break;
+        }
+        return { ok: false, error: lastErr, fatalKey };
+      };
+
+      let result = await tryModelList(modelsToTry);
+      if (result.aborted) return;
+
+      // Si aucun modèle par défaut n'a répondu, interroger ListModels pour détecter un modèle actif sur cette clé
+      if (!result.ok && !result.fatalKey) {
+        statusEl.textContent = "✦ Recherche d'un modèle Gemini disponible sur ta clé...";
+        const discovered = (await discoverGeminiModels(apiKey, geminiAbortCtrl.signal)).filter(m => !modelsToTry.includes(m)).slice(0, 4);
+        if (discovered.length) {
+          result = await tryModelList(discovered);
+          if (result.aborted) return;
         }
       }
+
       geminiAbortCtrl = null;
-      if (!answerText) {
-        statusEl.className = "gemini-status error"; statusEl.textContent = lastErrMsg;
+      if (!result.ok) {
+        if (result.fatalKey) { setupEl.style.display = "flex"; $("geminiModalKeyInput").value = apiKey; }
+        statusEl.className = "gemini-status error"; statusEl.textContent = result.error;
         btnRetry.style.display = "inline-flex"; setStatus("Erreur Gemini"); return;
       }
-      statusEl.textContent = `✦ Réponse prête (${usedModel}) — modifiable avant enregistrement :`;
-      answerEl.value = answerText.replace(/\*\*(.*?)\*\*/g, "$1").trim();
+
+      if (result.model !== preferred) {
+        localStorage.setItem(GEMINI_MODEL_STORAGE, result.model);
+        syncGeminiKeyUI();
+      }
+      statusEl.textContent = `✦ Réponse prête (${result.model}) — modifiable avant enregistrement :`;
+      answerEl.value = result.text.replace(/\*\*(.*?)\*\*/g, "$1").trim();
       answerEl.style.display = "block"; btnSave.style.display = "inline-flex"; btnCopy.style.display = "inline-flex"; btnRetry.style.display = "inline-flex";
       setStatus("Explication Gemini prête");
     }
@@ -1907,7 +1969,6 @@
       if (outputScale !== 1) renderCtx.transform = [outputScale, 0, 0, outputScale, 0, 0];
       await page.render(renderCtx).promise;
 
-      // Construction rapide du calque texte en 2 passes (évite les ralentissements par reflow)
       const tl = $("textLayer"); tl.innerHTML = ""; pageSpanMap = [];
       const textContent = await page.getTextContent(), styles = textContent.styles || {};
       const frag = document.createDocumentFragment(), toScale = [];
