@@ -170,13 +170,13 @@
 
     .anno-layer { position: absolute; inset: 0; pointer-events: none; z-index: 8; }
     .hl-rect { position: absolute; border-radius: 2px; pointer-events: none; mix-blend-mode: multiply; }
-    .hl-rect.selected { outline: none; box-shadow: none; filter: saturate(1.28); }
+    .hl-rect.selected { outline: none; box-shadow: none; filter: saturate(1.22); }
     .comment-line { position: absolute; height: 4px; border-bottom: 2px dotted #d97706; pointer-events: none; background: rgba(245, 158, 11, 0.12); }
     .comment-line.active { border-bottom-color: #f59e0b; background: rgba(245, 158, 11, 0.28); }
 
-    .textLayer { position: absolute; inset: 0; overflow: hidden; opacity: 1; line-height: 1; z-index: 4; -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; pointer-events: auto; cursor: text; }
+    .textLayer { position: absolute; inset: 0; overflow: hidden; opacity: 1; line-height: 1; z-index: 4; background: transparent; -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; pointer-events: auto; cursor: text; }
     .textLayer.no-select { -webkit-user-select: none; user-select: none; pointer-events: none; z-index: 1; }
-    .textLayer span { color: transparent; position: absolute; white-space: pre; transform-origin: 0% 0%; -webkit-user-select: text; user-select: text; }
+    .textLayer span { color: transparent; background: transparent; position: absolute; white-space: pre; transform-origin: 0% 0%; -webkit-user-select: text; user-select: text; }
     .textLayer ::selection { background: rgba(56, 189, 248, 0.35); }
 
     .form-layer { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
@@ -340,11 +340,6 @@
     </div>
 
     <div class="group">
-      <button id="btnRotateCCW" disabled title="Pivoter la page active de 90° sens antihoraire">↺</button>
-      <button id="btnRotateCW" disabled title="Pivoter la page active de 90° sens horaire">↻</button>
-    </div>
-
-    <div class="group">
       <input id="searchInput" type="search" placeholder="Rechercher..." style="width:130px" />
       <button id="btnSearch" disabled>🔍</button>
       <button id="btnSearchPrev" disabled title="Occurrence précédente">↑</button>
@@ -444,7 +439,7 @@
               <span id="geminiKeyBadge" class="hint gemini-dot-off">Non configurée</span>
             </div>
             <div class="row">
-              <input id="geminiApiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="Clé API Gemini (AIza...)" />
+              <input id="geminiApiKeyInput" name="selig-gemini-key" type="password" autocomplete="new-password" spellcheck="false" placeholder="Clé API Gemini (AIza...)" />
               <button id="btnToggleGeminiKey" type="button" title="Afficher/masquer la clé" style="flex:none;width:32px;padding:6px 0;">👁️</button>
             </div>
             <div class="row">
@@ -567,9 +562,9 @@
 
   <div id="selActionBar" class="sel-action-bar">
     <span style="font-size:12px;color:var(--muted);padding-left:4px;">🖍️</span>
-    <button class="color-dot" type="button" data-hl-color="rgba(250,204,21,.45)" title="Surligner en jaune" style="background:#facc15;"></button>
-    <button class="color-dot" type="button" data-hl-color="rgba(74,222,128,.45)" title="Surligner en vert" style="background:#4ade80;"></button>
-    <button class="color-dot" type="button" data-hl-color="rgba(244,114,182,.45)" title="Surligner en rose" style="background:#f472b6;"></button>
+    <button class="color-dot" type="button" data-hl-color="rgba(250,204,21,0.36)" title="Surligner en jaune" style="background:#facc15;"></button>
+    <button class="color-dot" type="button" data-hl-color="rgba(74,222,128,0.36)" title="Surligner en vert" style="background:#4ade80;"></button>
+    <button class="color-dot" type="button" data-hl-color="rgba(244,114,182,0.36)" title="Surligner en rose" style="background:#f472b6;"></button>
     <span class="sep"></span>
     <button id="btnSelComment" class="primary" type="button">💬 Commenter</button>
     <button id="btnSelGemini" class="gemini-btn" type="button" title="Demander une définition ou explication simple à Gemini">
@@ -666,7 +661,7 @@
       <div id="geminiSetupBox" class="gemini-setup-box">
         <div class="hint">Colle ta clé API Gemini gratuite (<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>). Elle reste stockée uniquement sur cet appareil.</div>
         <div class="row">
-          <input id="geminiModalKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="Clé API Gemini (AIza...)" />
+          <input id="geminiModalKeyInput" name="selig-gemini-modal-key" type="password" autocomplete="new-password" spellcheck="false" placeholder="Clé API Gemini (AIza...)" />
           <button id="btnGeminiModalSaveKey" class="primary" type="button" style="flex:none;">Enregistrer et expliquer</button>
         </div>
       </div>
@@ -701,11 +696,11 @@
     const annoPopover = $("annoPopover");
 
     let pdfjsLib = null, PDFDocument = null, PDFName = null, PDFString = null, PDFArray = null, PDFHexString = null;
-    let StandardFonts = null, rgb = null, degrees = null, JSZip = null;
+    let StandardFonts = null, rgb = null, JSZip = null;
     try {
       pdfjsLib = await import("https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.min.mjs");
       pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.worker.min.mjs";
-      ({ PDFDocument, PDFName, PDFString, PDFArray, PDFHexString, StandardFonts, rgb, degrees } = await import("https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm"));
+      ({ PDFDocument, PDFName, PDFString, PDFArray, PDFHexString, StandardFonts, rgb } = await import("https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm"));
       try {
         const jszipMod = await import("https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm");
         JSZip = jszipMod.default || jszipMod;
@@ -738,13 +733,26 @@
     let searchQuery = "", searchMatches = [], currentMatchIdx = -1, pageSpanMap = [];
     let pageBarTimer = null, tooltipTouchTimer = null, pendingSelection = null;
 
+    // Opacité du surlignage réduite de 20% (0.45 -> 0.36), appliquée rétroactivement
+    const HL_OPACITY = 0.36;
+    const HL_COLORS = {
+      yellow: `rgba(250,204,21,${HL_OPACITY})`,
+      green:  `rgba(74,222,128,${HL_OPACITY})`,
+      pink:   `rgba(244,114,182,${HL_OPACITY})`
+    };
+    const HL_COLOR_NAMES = { [HL_COLORS.yellow]: "jaune", [HL_COLORS.green]: "vert", [HL_COLORS.pink]: "rose" };
+
+    function normalizeHighlightColor(color) {
+      const m = String(color || "").match(/(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+      return m ? `rgba(${m[1]},${m[2]},${m[3]},${HL_OPACITY})` : HL_COLORS.yellow;
+    }
+
     const GEMINI_KEY_STORAGE = "selig_gemini_api_key";
     const GEMINI_MODEL_STORAGE = "selig_gemini_model";
     const GEMINI_FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
 
     const DOC_BUTTON_IDS = [
       "prevPage","nextPage","pageInput","zoomOut","zoomSelect","zoomIn","btnFitPage","btnFitWidth",
-      "btnRotateCCW","btnRotateCW",
       "btnSearch","btnAddBm","btnExtract","splitDec","splitChunkSize","splitInc","btnSplit",
       "btnDeletePages","btnDeleteCurrent","btnCompress","btnImg","btnExport","btnClosePdf","btnPrint",
       "btnAddFreeText","btnAddCheck"
@@ -754,143 +762,46 @@
       medium: { label: "moyenne", quality: 0.55, scale: 0.85 },
       max:    { label: "max",     quality: 0.38, scale: 0.7 }
     };
-    const HL_COLOR_NAMES = { "rgba(250,204,21,.45)": "jaune", "rgba(74,222,128,.45)": "vert", "rgba(244,114,182,.45)": "rose" };
 
     const clampScale = (v) => Math.min(3.5, Math.max(0.3, Math.round(v * 100) / 100));
     const clampFtSize = (v) => Math.min(48, Math.max(6, Math.round(Number(v) || 12)));
     const clampNorm = (v) => Math.min(0.98, Math.max(0, v));
-
-    // --- Géométrie de rotation pour export PDF fidèle (0 / 90 / 180 / 270°) ---
-    function getPageRotation(page) {
-      const a = page.getRotation?.()?.angle || 0;
-      return ((a % 360) + 360) % 360;
-    }
-    function getDisplaySize(box, rot) {
-      return (rot === 90 || rot === 270)
-        ? { dispW: box.height, dispH: box.width }
-        : { dispW: box.width, dispH: box.height };
-    }
-    function normToPdfPoint(nx, ny, box, rot) {
-      const bx = box.x || 0, by = box.y || 0, bw = box.width, bh = box.height;
-      if (rot === 90)  return { x: bx + ny * bw, y: by + nx * bh };
-      if (rot === 180) return { x: bx + (1 - nx) * bw, y: by + ny * bh };
-      if (rot === 270) return { x: bx + (1 - ny) * bw, y: by + (1 - nx) * bh };
-      return { x: bx + nx * bw, y: by + bh - ny * bh };
-    }
-    function normRectToPdfRect(r, box, rot) {
-      const p1 = normToPdfPoint(r.x, r.y, box, rot);
-      const p2 = normToPdfPoint(r.x + r.w, r.y, box, rot);
-      const p3 = normToPdfPoint(r.x, r.y + r.h, box, rot);
-      const p4 = normToPdfPoint(r.x + r.w, r.y + r.h, box, rot);
-      const xs = [p1.x, p2.x, p3.x, p4.x], ys = [p1.y, p2.y, p3.y, p4.y];
-      return {
-        rect: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
-        quads: [p1.x, p1.y, p2.x, p2.y, p3.x, p3.y, p4.x, p4.y]
-      };
-    }
-    function wrapApForRotation(innerOps, boxW, boxH, rot) {
-      if (rot === 90)  return { ops: `q 0 1 -1 0 ${boxH.toFixed(2)} 0 cm\n${innerOps}\nQ`, bbox: [0, 0, boxH, boxW] };
-      if (rot === 180) return { ops: `q -1 0 0 -1 ${boxW.toFixed(2)} ${boxH.toFixed(2)} cm\n${innerOps}\nQ`, bbox: [0, 0, boxW, boxH] };
-      if (rot === 270) return { ops: `q 0 -1 1 0 0 ${boxW.toFixed(2)} cm\n${innerOps}\nQ`, bbox: [0, 0, boxH, boxW] };
-      return { ops: innerOps, bbox: [0, 0, boxW, boxH] };
-    }
-
-    // --- Rotation horaire / antihoraire de la page active ---
-    async function rotateCurrentPage(delta) {
-      if (!pdfBytes || !pdfDoc || !PDFDocument || !degrees) return;
-      try {
-        const doc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
-        const p = doc.getPage(pageNum - 1);
-        const cur = getPageRotation(p);
-        const next = ((cur + delta) % 360 + 360) % 360;
-        p.setRotation(degrees(next));
-        const newBytes = await doc.save();
-
-        const rotRect = (r) => delta > 0
-          ? { x: Math.max(0, Math.min(1, 1 - (r.y + r.h))), y: Math.max(0, Math.min(1, r.x)), w: r.h, h: r.w }
-          : { x: Math.max(0, Math.min(1, r.y)), y: Math.max(0, Math.min(1, 1 - (r.x + r.w))), w: r.h, h: r.w };
-        const rotPoint = (pt) => delta > 0
-          ? { x: clampNorm(1 - pt.y), y: clampNorm(pt.x) }
-          : { x: clampNorm(pt.y), y: clampNorm(1 - pt.x) };
-
-        highlights = highlights.map(h => h.page === pageNum ? { ...h, rects: h.rects.map(rotRect) } : h);
-        comments = comments.map(c => c.page === pageNum ? { ...c, rects: c.rects.map(rotRect) } : c);
-        freeTexts = freeTexts.map(f => f.page === pageNum ? { ...f, ...rotPoint(f) } : f);
-        signatures = signatures.map(s => s.page === pageNum ? { ...s, ...rotPoint(s) } : s);
-
-        pdfBytes = newBytes;
-        pdfDoc = await pdfjsLib.getDocument({ data: pdfBytes.slice() }).promise;
-        markDirty();
-        saveLocal();
-        await renderPage();
-        showPageBar();
-        setStatus(`Page ${pageNum} pivotée (${next}°) — pense à sauver`);
-      } catch (err) {
-        console.error(err);
-        setStatus("Impossible de pivoter cette page");
-      }
-    }
 
     // --- Configuration clé API Gemini en localStorage ---
     const getGeminiApiKey = () => (localStorage.getItem(GEMINI_KEY_STORAGE) || "").trim();
     const getGeminiModel = () => localStorage.getItem(GEMINI_MODEL_STORAGE) || "gemini-2.5-flash";
 
     function syncGeminiKeyUI() {
-      const key = getGeminiApiKey();
-      const model = getGeminiModel();
+      const key = getGeminiApiKey(), model = getGeminiModel();
       $("geminiApiKeyInput").value = key;
-      if ([...$("geminiModelSelect").options].some(o => o.value === model)) {
-        $("geminiModelSelect").value = model;
-      }
+      if ([...$("geminiModelSelect").options].some(o => o.value === model)) $("geminiModelSelect").value = model;
       const badge = $("geminiKeyBadge");
-      if (key) {
-        badge.textContent = "● Active (locale)";
-        badge.className = "hint gemini-dot-ok";
-      } else {
-        badge.textContent = "Non configurée";
-        badge.className = "hint gemini-dot-off";
-      }
+      badge.textContent = key ? "● Active (locale)" : "Non configurée";
+      badge.className = key ? "hint gemini-dot-ok" : "hint gemini-dot-off";
     }
     syncGeminiKeyUI();
 
-    $("btnToggleGeminiKey").onclick = () => {
-      const inp = $("geminiApiKeyInput");
-      inp.type = inp.type === "password" ? "text" : "password";
-    };
-    $("geminiModelSelect").onchange = (e) => {
-      localStorage.setItem(GEMINI_MODEL_STORAGE, e.target.value);
-      setStatus(`Modèle Gemini : ${e.target.value}`);
-    };
+    $("btnToggleGeminiKey").onclick = () => { const inp = $("geminiApiKeyInput"); inp.type = inp.type === "password" ? "text" : "password"; };
+    $("geminiModelSelect").onchange = (e) => { localStorage.setItem(GEMINI_MODEL_STORAGE, e.target.value); setStatus(`Modèle Gemini : ${e.target.value}`); };
     $("btnSaveGeminiKey").onclick = () => {
       const val = $("geminiApiKeyInput").value.trim();
-      if (!val) {
-        localStorage.removeItem(GEMINI_KEY_STORAGE);
-        syncGeminiKeyUI();
-        return setStatus("Clé Gemini effacée");
-      }
-      localStorage.setItem(GEMINI_KEY_STORAGE, val);
-      $("geminiApiKeyInput").type = "password";
-      syncGeminiKeyUI();
+      if (!val) { localStorage.removeItem(GEMINI_KEY_STORAGE); syncGeminiKeyUI(); return setStatus("Clé Gemini effacée"); }
+      localStorage.setItem(GEMINI_KEY_STORAGE, val); $("geminiApiKeyInput").type = "password"; syncGeminiKeyUI();
       setStatus("Clé API Gemini enregistrée sur cet appareil");
     };
     $("btnClearGeminiKey").onclick = () => {
-      localStorage.removeItem(GEMINI_KEY_STORAGE);
-      $("geminiApiKeyInput").value = "";
-      $("geminiApiKeyInput").type = "password";
-      syncGeminiKeyUI();
-      setStatus("Clé API Gemini supprimée");
+      localStorage.removeItem(GEMINI_KEY_STORAGE); $("geminiApiKeyInput").value = ""; $("geminiApiKeyInput").type = "password";
+      syncGeminiKeyUI(); setStatus("Clé API Gemini supprimée");
     };
 
     function getSplitChunkSize() {
-      const raw = parseInt($("splitChunkSize").value, 10);
-      const max = pdfDoc ? pdfDoc.numPages : 9999;
+      const raw = parseInt($("splitChunkSize").value, 10), max = pdfDoc ? pdfDoc.numPages : 9999;
       return Math.min(Math.max(1, Number.isFinite(raw) ? raw : 10), Math.max(1, max));
     }
     function updateSplitInfo() {
       const info = $("splitInfo");
       if (!pdfDoc) { info.textContent = `Pages par lot : ${Math.max(1, parseInt($("splitChunkSize").value, 10) || 10)}`; return; }
-      const total = pdfDoc.numPages, size = getSplitChunkSize();
-      const fullLots = Math.floor(total / size), rem = total % size, lots = Math.ceil(total / size);
+      const total = pdfDoc.numPages, size = getSplitChunkSize(), fullLots = Math.floor(total / size), rem = total % size, lots = Math.ceil(total / size);
       if (lots === 1) info.textContent = `${total} page(s) → 1 lot (${total} p.)`;
       else if (rem === 0) info.textContent = `${total} pages → ${lots} lots de ${size} p.`;
       else info.textContent = `${total} pages → ${lots} lots (${fullLots} × ${size} p. + ${rem} p.)`;
@@ -1119,10 +1030,7 @@
     };
 
     // --- Popover & tooltips ---
-    function hideSelectionActionBar() {
-      pendingSelection = null;
-      $("selActionBar").classList.remove("visible", "stacked");
-    }
+    function hideSelectionActionBar() { pendingSelection = null; $("selActionBar").classList.remove("visible", "stacked"); }
     function hideAnnoPopover() { annoPopover.classList.remove("open"); annoPopover.innerHTML = ""; }
     function showAnnoPopover(clientX, clientY, hitComments, hitHighlights) {
       annoPopover.innerHTML = "";
@@ -1150,7 +1058,7 @@
         const block = document.createElement("div"); block.className = "anno-pop-item";
         const head = document.createElement("div"); head.className = "anno-pop-head";
         const left = document.createElement("span"); left.className = "anno-pop-head-left";
-        const sw = document.createElement("span"); sw.className = "swatch"; sw.style.background = hl.color;
+        const sw = document.createElement("span"); sw.className = "swatch"; sw.style.background = normalizeHighlightColor(hl.color);
         left.append(sw, "Surlignage"); head.appendChild(left);
         if (!hitComments.length) {
           const closeBtn = document.createElement("button"); closeBtn.textContent = "×"; closeBtn.style.padding = "1px 6px";
@@ -1273,9 +1181,7 @@
     }
     function syncFreeTextControlsUI() {
       const active = getPrimarySelectedFreeText();
-      const curSize = active ? active.size : ftDefaultSize;
-      const curColor = active ? active.color : ftDefaultColor;
-      const curBold = active ? !!active.bold : ftDefaultBold;
+      const curSize = active ? active.size : ftDefaultSize, curColor = active ? active.color : ftDefaultColor, curBold = active ? !!active.bold : ftDefaultBold;
       $("ftSize").value = curSize; $("ftColor").value = curColor; $("ftBold").classList.toggle("active", curBold);
       document.querySelectorAll(".ft-swatch").forEach(b => b.classList.toggle("active", b.dataset.ftColor.toLowerCase() === curColor.toLowerCase()));
       $("ftBarSizeVal").textContent = `${curSize} pt`; $("ftBarColor").value = curColor;
@@ -1284,11 +1190,9 @@
     }
     function updateFreeTextBar() {
       const bar = $("ftBar"), selList = getSelectedFreeTexts(), count = selList.length;
-      const primary = count ? selList[count - 1] : null;
-      const pageCountFt = freeTexts.filter(f => f.page === pageNum).length;
+      const primary = count ? selList[count - 1] : null, pageCountFt = freeTexts.filter(f => f.page === pageNum).length;
       if (!pdfDoc || (!freeTextMode && count === 0)) {
-        ftMultiSelectMode = false; bar.classList.remove("visible");
-        $("selActionBar").classList.remove("stacked");
+        ftMultiSelectMode = false; bar.classList.remove("visible"); $("selActionBar").classList.remove("stacked");
         syncFreeTextControlsUI(); return;
       }
       if (count > 1) $("ftBarLabel").textContent = `⊞ ${count} champs`;
@@ -1512,6 +1416,7 @@
       hasUnsavedChanges = false; hasEmbeddedSelig = false;
       highlights = []; comments = []; customBookmarks = []; signatures = []; freeTexts = [];
       fieldWidgets = []; fieldValues = {}; focusedFieldKey = ""; selectedHlId = ""; editingHlId = ""; activeCommentId = ""; insertedBytes = null;
+      window.getSelection()?.removeAllRanges();
       clearSearch(); hideSelectionActionBar(); hideAnnoPopover(); closeGeminiModal(); clearTimeout(pageBarTimer);
       DOC_BUTTON_IDS.forEach(id => $(id).disabled = true); $("btnSig").disabled = true; $("btnDownloadInserted").disabled = true;
       setCursorMode();
@@ -1538,11 +1443,13 @@
       const box = $("highlightList"), q = ($("highlightSearch").value || "").trim().toLowerCase();
       const filtered = [...highlights].sort((a, b) => a.page - b.page).filter((hl, idx) => {
         if (!q) return true;
-        return (hl.label || `Surlignage #${idx + 1}`).toLowerCase().includes(q) || (HL_COLOR_NAMES[hl.color] || "").includes(q) || `page ${hl.page}`.includes(q) || `p.${hl.page}`.includes(q);
+        const norm = normalizeHighlightColor(hl.color);
+        return (hl.label || `Surlignage #${idx + 1}`).toLowerCase().includes(q) || (HL_COLOR_NAMES[norm] || "").includes(q) || `page ${hl.page}`.includes(q) || `p.${hl.page}`.includes(q);
       });
       if (!filtered.length) { box.innerHTML = `<span class='hint'>${q ? "Aucun surlignage trouvé" : "Aucun surlignage"}</span>`; return; }
       box.innerHTML = "";
       filtered.forEach((hl, idx) => {
+        hl.color = normalizeHighlightColor(hl.color);
         const row = document.createElement("div"); row.className = "item" + (hl.id === selectedHlId ? " selected" : "");
         const sw = document.createElement("span"); sw.className = "swatch"; sw.style.background = hl.color;
         if (editingHlId === hl.id) {
@@ -1557,8 +1464,8 @@
         const editBtn = document.createElement("button"); editBtn.textContent = "✎"; editBtn.title = "Renommer";
         editBtn.onclick = (e) => { e.stopPropagation(); startInlineRename(hl.id); };
         const sel = document.createElement("select"); sel.style.padding = "2px 4px"; sel.style.fontSize = "11px";
-        sel.innerHTML = `<option value="rgba(250,204,21,.45)">Jaune</option><option value="rgba(74,222,128,.45)">Vert</option><option value="rgba(244,114,182,.45)">Rose</option>`;
-        sel.value = hl.color; sel.onchange = () => { hl.color = sel.value; markDirty(); saveLocal(); renderAnnotations(); };
+        sel.innerHTML = `<option value="${HL_COLORS.yellow}">Jaune</option><option value="${HL_COLORS.green}">Vert</option><option value="${HL_COLORS.pink}">Rose</option>`;
+        sel.value = hl.color; sel.onchange = () => { hl.color = normalizeHighlightColor(sel.value); markDirty(); saveLocal(); renderAnnotations(); };
         const del = document.createElement("button"); del.textContent = "×"; del.title = "Supprimer";
         del.onclick = () => { highlights = highlights.filter(x => x.id !== hl.id); if (selectedHlId === hl.id) selectedHlId = ""; markDirty(); saveLocal(); renderAnnotations(); };
         row.append(sw, lbl, editBtn, sel, del); box.appendChild(row);
@@ -1583,35 +1490,27 @@
     function extractSelectionContext(sel, selectedText) {
       const fullPageText = pageSpanMap.map(s => s.span.textContent || "").join(" ").replace(/\s+/g, " ").trim();
       const windowChars = 360;
-
       if (sel && sel.rangeCount > 0) {
         const startNode = sel.getRangeAt(0).startContainer;
         const startEl = startNode.nodeType === 1 ? startNode : startNode.parentElement;
         const ftContent = startEl?.closest?.(".ft-content");
         if (ftContent) {
           const ftText = (ftContent.innerText || "").replace(/\s+/g, " ").trim();
-          const pageHint = fullPageText ? `\nExtrait de la page : ${fullPageText.slice(0, 400)}` : "";
-          return (ftText + pageHint).trim();
+          return (ftText + (fullPageText ? `\nExtrait de la page : ${fullPageText.slice(0, 400)}` : "")).trim();
         }
-
         const spanEl = startEl?.closest?.("#textLayer span");
         if (spanEl && pageSpanMap.length) {
           const idx = pageSpanMap.findIndex(entry => entry.span === spanEl);
           if (idx !== -1) {
             const center = pageSpanMap[idx].start;
-            const startPos = Math.max(0, center - windowChars);
-            const endPos = Math.min(fullPageText.length, center + selectedText.length + windowChars);
-            return fullPageText.slice(startPos, endPos).trim();
+            return fullPageText.slice(Math.max(0, center - windowChars), Math.min(fullPageText.length, center + selectedText.length + windowChars)).trim();
           }
         }
       }
-
       if (fullPageText && selectedText) {
         const cleanSel = selectedText.replace(/\s+/g, " ").trim();
         const pos = fullPageText.toLowerCase().indexOf(cleanSel.toLowerCase());
-        if (pos !== -1) {
-          return fullPageText.slice(Math.max(0, pos - windowChars), Math.min(fullPageText.length, pos + cleanSel.length + windowChars)).trim();
-        }
+        if (pos !== -1) return fullPageText.slice(Math.max(0, pos - windowChars), Math.min(fullPageText.length, pos + cleanSel.length + windowChars)).trim();
         return fullPageText.slice(0, 700).trim();
       }
       return "";
@@ -1619,139 +1518,77 @@
 
     function closeGeminiModal() {
       if (geminiAbortCtrl) { geminiAbortCtrl.abort(); geminiAbortCtrl = null; }
-      $("geminiModal").classList.remove("open");
-      geminiRequestPayload = null;
+      $("geminiModal").classList.remove("open"); geminiRequestPayload = null;
     }
 
     async function fetchGeminiExplanation(payload) {
-      const apiKey = getGeminiApiKey();
-      const statusEl = $("geminiStatusText");
-      const answerEl = $("geminiAnswerInput");
-      const setupEl = $("geminiSetupBox");
-      const btnSave = $("btnGeminiToComment");
-      const btnCopy = $("btnGeminiCopy");
-      const btnRetry = $("btnGeminiRetry");
-
-      answerEl.style.display = "none";
-      btnSave.style.display = "none";
-      btnCopy.style.display = "none";
-      btnRetry.style.display = "none";
+      const apiKey = getGeminiApiKey(), statusEl = $("geminiStatusText"), answerEl = $("geminiAnswerInput");
+      const setupEl = $("geminiSetupBox"), btnSave = $("btnGeminiToComment"), btnCopy = $("btnGeminiCopy"), btnRetry = $("btnGeminiRetry");
+      answerEl.style.display = "none"; btnSave.style.display = "none"; btnCopy.style.display = "none"; btnRetry.style.display = "none";
       statusEl.className = "gemini-status";
 
       if (!apiKey) {
-        setupEl.style.display = "flex";
-        statusEl.textContent = "Aucune clé API configurée sur cet appareil.";
-        setTimeout(() => $("geminiModalKeyInput").focus(), 30);
-        return;
+        setupEl.style.display = "flex"; statusEl.textContent = "Aucune clé API configurée sur cet appareil.";
+        setTimeout(() => $("geminiModalKeyInput").focus(), 30); return;
       }
 
-      setupEl.style.display = "none";
-      statusEl.textContent = "✦ Gemini rédige une explication simple...";
-      setStatus("✦ Interrogation de Gemini...");
-
+      setupEl.style.display = "none"; statusEl.textContent = "✦ Gemini rédige une explication simple..."; setStatus("✦ Interrogation de Gemini...");
       if (geminiAbortCtrl) geminiAbortCtrl.abort();
       geminiAbortCtrl = new AbortController();
 
-      const preferred = getGeminiModel();
-      const modelsToTry = [preferred, ...GEMINI_FALLBACK_MODELS.filter(m => m !== preferred)];
-
+      const preferred = getGeminiModel(), modelsToTry = [preferred, ...GEMINI_FALLBACK_MODELS.filter(m => m !== preferred)];
       const promptLines = [
         "Tu es un assistant pédagogique concis qui aide un lecteur à comprendre un document PDF.",
         "Explique ou définis en français le passage sélectionné ci-dessous de manière claire, juste et accessible pour un novice.",
         "Règles strictes : réponds en 2 à 4 phrases courtes maximum, en texte brut lisible (sans titre, sans gras Markdown **, sans formule d'introduction comme 'Voici...').",
         "Appuie-toi sur le contexte fourni pour choisir le bon sens du terme ou de la phrase."
       ];
-      if (payload.context) {
-        promptLines.push(`\nContexte autour du passage (page ${payload.page}) :\n"""\n${payload.context}\n"""`);
-      }
+      if (payload.context) promptLines.push(`\nContexte autour du passage (page ${payload.page}) :\n"""\n${payload.context}\n"""`);
       promptLines.push(`\nPassage sélectionné à expliquer :\n"""\n${payload.text}\n"""`);
 
-      let lastErrMsg = "Impossible de joindre l'API Gemini.";
-      let answerText = "";
-      let usedModel = preferred;
-
+      let lastErrMsg = "Impossible de joindre l'API Gemini.", answerText = "", usedModel = preferred;
       for (const model of modelsToTry) {
         try {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-          const res = await fetch(url, {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
             method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-goog-api-key": apiKey
-            },
+            headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
             signal: geminiAbortCtrl.signal,
-            body: JSON.stringify({
-              contents: [{ role: "user", parts: [{ text: promptLines.join("\n") }] }],
-              generationConfig: { temperature: 0.3, maxOutputTokens: 320 }
-            })
+            body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: promptLines.join("\n") }] }], generationConfig: { temperature: 0.3, maxOutputTokens: 320 } })
           });
-
           if (!res.ok) {
-            let apiMsg = "";
-            try { const errJson = await res.json(); apiMsg = errJson?.error?.message || ""; } catch {}
+            let apiMsg = ""; try { apiMsg = (await res.json())?.error?.message || ""; } catch {}
             if (res.status === 404) { lastErrMsg = `Modèle ${model} indisponible.`; continue; }
             if (res.status === 400 || res.status === 401 || res.status === 403) {
               lastErrMsg = `Clé API refusée ou invalide (${res.status}). Vérifie ta clé dans AI Studio.${apiMsg ? " " + apiMsg : ""}`;
-              setupEl.style.display = "flex";
-              $("geminiModalKeyInput").value = apiKey;
-              break;
+              setupEl.style.display = "flex"; $("geminiModalKeyInput").value = apiKey; break;
             }
-            if (res.status === 429) {
-              lastErrMsg = "Quota temporairement atteint (niveau gratuit). Réessaie dans quelques instants.";
-              break;
-            }
-            lastErrMsg = `Erreur API (${res.status})${apiMsg ? " : " + apiMsg : ""}`;
-            break;
+            if (res.status === 429) { lastErrMsg = "Quota temporairement atteint (niveau gratuit). Réessaie dans quelques instants."; break; }
+            lastErrMsg = `Erreur API (${res.status})${apiMsg ? " : " + apiMsg : ""}`; break;
           }
-
-          const data = await res.json();
-          const parts = data?.candidates?.[0]?.content?.parts || [];
+          const data = await res.json(), parts = data?.candidates?.[0]?.content?.parts || [];
           answerText = parts.map(p => p.text || "").join("").trim();
-          if (answerText) {
-            usedModel = model;
-            break;
-          }
-          lastErrMsg = "Gemini n'a pas renvoyé de texte pour ce passage.";
-          break;
+          if (answerText) { usedModel = model; break; }
+          lastErrMsg = "Gemini n'a pas renvoyé de texte pour ce passage."; break;
         } catch (err) {
           if (err?.name === "AbortError") return;
-          lastErrMsg = "Erreur réseau (vérifie la connexion Internet).";
-          break;
+          lastErrMsg = "Erreur réseau (vérifie la connexion Internet)."; break;
         }
       }
-
       geminiAbortCtrl = null;
-
       if (!answerText) {
-        statusEl.className = "gemini-status error";
-        statusEl.textContent = lastErrMsg;
-        btnRetry.style.display = "inline-flex";
-        setStatus("Erreur Gemini");
-        return;
+        statusEl.className = "gemini-status error"; statusEl.textContent = lastErrMsg;
+        btnRetry.style.display = "inline-flex"; setStatus("Erreur Gemini"); return;
       }
-
-      const cleanAnswer = answerText.replace(/\*\*(.*?)\*\*/g, "$1").trim();
       statusEl.textContent = `✦ Réponse prête (${usedModel}) — modifiable avant enregistrement :`;
-      answerEl.value = cleanAnswer;
-      answerEl.style.display = "block";
-      btnSave.style.display = "inline-flex";
-      btnCopy.style.display = "inline-flex";
-      btnRetry.style.display = "inline-flex";
+      answerEl.value = answerText.replace(/\*\*(.*?)\*\*/g, "$1").trim();
+      answerEl.style.display = "block"; btnSave.style.display = "inline-flex"; btnCopy.style.display = "inline-flex"; btnRetry.style.display = "inline-flex";
       setStatus("Explication Gemini prête");
     }
 
     function openGeminiForSelection() {
-      const payload = getCurrentSelectionPayload();
-      if (!payload) return;
-      const savedPayload = {
-        text: payload.text,
-        context: payload.context || "",
-        rects: payload.rects.map(r => ({ ...r })),
-        page: payload.page
-      };
-      window.getSelection()?.removeAllRanges();
-      hideSelectionActionBar();
-
+      const payload = getCurrentSelectionPayload(); if (!payload) return;
+      const savedPayload = { text: payload.text, context: payload.context || "", rects: payload.rects.map(r => ({ ...r })), page: payload.page };
+      window.getSelection()?.removeAllRanges(); hideSelectionActionBar();
       geminiRequestPayload = savedPayload;
       $("geminiModalTitle").textContent = `Explication Gemini (p.${savedPayload.page})`;
       $("geminiModalQuote").textContent = `« ${savedPayload.text} »`;
@@ -1763,47 +1600,23 @@
     $("btnCloseGeminiModal").onclick = closeGeminiModal;
     $("btnCloseGeminiTop").onclick = closeGeminiModal;
     $("btnGeminiModalSaveKey").onclick = () => {
-      const val = $("geminiModalKeyInput").value.trim();
-      if (!val) return;
-      localStorage.setItem(GEMINI_KEY_STORAGE, val);
-      syncGeminiKeyUI();
+      const val = $("geminiModalKeyInput").value.trim(); if (!val) return;
+      localStorage.setItem(GEMINI_KEY_STORAGE, val); syncGeminiKeyUI();
       if (geminiRequestPayload) fetchGeminiExplanation(geminiRequestPayload);
     };
-    $("geminiModalKeyInput").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") { e.preventDefault(); $("btnGeminiModalSaveKey").click(); }
-    });
-    $("btnGeminiRetry").onclick = () => {
-      if (geminiRequestPayload) fetchGeminiExplanation(geminiRequestPayload);
-    };
+    $("geminiModalKeyInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("btnGeminiModalSaveKey").click(); } });
+    $("btnGeminiRetry").onclick = () => { if (geminiRequestPayload) fetchGeminiExplanation(geminiRequestPayload); };
     $("btnGeminiCopy").onclick = async () => {
-      const txt = $("geminiAnswerInput").value.trim();
-      if (!txt) return;
-      try {
-        await navigator.clipboard.writeText(txt);
-        setStatus("Explication copiée");
-      } catch {
-        $("geminiAnswerInput").select();
-        document.execCommand("copy");
-        setStatus("Explication copiée");
-      }
+      const txt = $("geminiAnswerInput").value.trim(); if (!txt) return;
+      try { await navigator.clipboard.writeText(txt); } catch { $("geminiAnswerInput").select(); document.execCommand("copy"); }
+      setStatus("Explication copiée");
     };
     $("btnGeminiToComment").onclick = () => {
       if (!geminiRequestPayload) return;
-      const explanation = $("geminiAnswerInput").value.trim();
-      if (!explanation) return;
+      const explanation = $("geminiAnswerInput").value.trim(); if (!explanation) return;
       const id = crypto.randomUUID();
-      comments.push({
-        id,
-        page: geminiRequestPayload.page,
-        text: `✦ ${explanation}`,
-        rects: geminiRequestPayload.rects.map(r => ({ ...r }))
-      });
-      activeCommentId = id;
-      markDirty();
-      saveLocal();
-      closeGeminiModal();
-      renderAnnotations();
-      renderCommentList();
+      comments.push({ id, page: geminiRequestPayload.page, text: `✦ ${explanation}`, rects: geminiRequestPayload.rects.map(r => ({ ...r })) });
+      activeCommentId = id; markDirty(); saveLocal(); closeGeminiModal(); renderAnnotations(); renderCommentList();
       setStatus("Explication enregistrée en commentaire");
     };
 
@@ -1878,4 +1691,912 @@
           if (perm !== "granted") { setStatus("Écriture refusée — utilise Enregistrer sous"); return false; }
         }
         const writable = await currentFileHandle.createWritable();
-        await writable.write
+        await writable.write(bytes); await writable.close();
+        return true;
+      } catch (err) { console.error(err); setStatus("Écrasement impossible — utilise Enregistrer sous"); return false; }
+    }
+    async function saveFileWithPicker(data, suggestedName, { ext = "pdf", mime = "application/pdf", description = "Fichier PDF" } = {}) {
+      const fileName = `${suggestedName}.${ext}`;
+      if (window.showSaveFilePicker) {
+        const baseOpts = { suggestedName: fileName, types: [{ description, accept: { [mime]: [`.${ext}`] } }] };
+        try {
+          let handle;
+          if (currentFileHandle) {
+            try { handle = await window.showSaveFilePicker({ ...baseOpts, startIn: currentFileHandle }); }
+            catch (err) { if (err?.name === "AbortError") return null; handle = await window.showSaveFilePicker(baseOpts); }
+          } else handle = await window.showSaveFilePicker(baseOpts);
+          const writable = await handle.createWritable(); await writable.write(data); await writable.close();
+          return handle.name || fileName;
+        } catch (err) { if (err?.name === "AbortError") return null; }
+      }
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type: mime }));
+      a.download = fileName; a.click();
+      return fileName;
+    }
+    const saveBytesWithPicker = (bytes, suggestedName) => saveFileWithPicker(bytes, suggestedName);
+
+    // --- Lecture robuste des données éditables embarquées (/SeligData + rétrocompatibilité /SeligAnnotations) ---
+    async function readEmbeddedSeligData(bytes) {
+      if (!PDFDocument || !PDFName) return null;
+      try {
+        const libDoc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+        let json = null;
+
+        const streamObj = libDoc.catalog.lookup(PDFName.of("SeligData"));
+        if (streamObj && (typeof streamObj.getContents === "function" || streamObj.contents instanceof Uint8Array)) {
+          const rawBytes = typeof streamObj.getContents === "function" ? streamObj.getContents() : streamObj.contents;
+          json = new TextDecoder().decode(rawBytes);
+        }
+        if (!json) {
+          const legacy = libDoc.catalog.lookup(PDFName.of("SeligAnnotations"));
+          if (legacy) {
+            const b64 = typeof legacy.asString === "function" ? legacy.asString() : "";
+            if (b64) json = decodeUtf8Base64(b64);
+          }
+        }
+        if (!json) return null;
+        const parsed = JSON.parse(json);
+        const restoredSigs = Array.isArray(parsed.signatures)
+          ? parsed.signatures.map((s) => {
+              if (!s?.b64) return null;
+              const sigBytes = base64ToBytes(s.b64), mime = s.mime || "image/png";
+              return { id: s.id || crypto.randomUUID(), page: s.page, x: s.x, y: s.y, w: s.w, aspect: s.aspect || 0.4, mime, bytes: sigBytes, url: URL.createObjectURL(new Blob([sigBytes], { type: mime })) };
+            }).filter(Boolean)
+          : [];
+        return {
+          highlights: Array.isArray(parsed.highlights) ? parsed.highlights.map(h => ({ ...h, color: normalizeHighlightColor(h.color) })) : [],
+          comments: Array.isArray(parsed.comments) ? parsed.comments : [],
+          customBookmarks: Array.isArray(parsed.customBookmarks) ? parsed.customBookmarks : [],
+          freeTexts: Array.isArray(parsed.freeTexts) ? parsed.freeTexts : [],
+          signatures: restoredSigs
+        };
+      } catch (err) {
+        console.warn("Lecture SeligData impossible :", err);
+        return null;
+      }
+    }
+
+    async function loadFile(file, keepAnnotations = false, initialPage = 1, fileHandle = null) {
+      if (!file || !pdfjsLib) return;
+      try {
+        window.getSelection()?.removeAllRanges();
+        setStatus(`Chargement : ${file.name || "PDF"}...`);
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        if (!bytes.byteLength) return setStatus("Fichier vide (télécharge-le d'abord depuis Drive)");
+        if (!hasPdfHeader(bytes) && file.type !== "application/pdf" && !/\.pdf$/i.test(file.name || "")) return setStatus("Fichier non reconnu comme PDF");
+
+        if (!keepAnnotations) { currentFileHandle = fileHandle || null; freeTextMode = ""; ftMultiSelectMode = false; selectedFtIds.clear(); selectedSigId = ""; }
+        baseName = (file.name || "document").replace(/\.pdf$/i, "");
+        pdfBytes = bytes; docKey = `${baseName}_${pdfBytes.byteLength}`;
+        pdfDoc = await pdfjsLib.getDocument({ data: pdfBytes.slice() }).promise;
+        pageNum = Math.min(Math.max(1, initialPage), pdfDoc.numPages);
+        fieldWidgets = []; fieldValues = {}; focusedFieldKey = ""; selectedHlId = ""; editingHlId = "";
+        clearSearch(); hideSelectionActionBar(); hideAnnoPopover(); closeGeminiModal();
+
+        const embedded = await readEmbeddedSeligData(pdfBytes);
+        hasEmbeddedSelig = !!embedded;
+        if (!keepAnnotations) {
+          const savedAnno = JSON.parse(localStorage.getItem(`selig_anno_${docKey}`) || "{}");
+          if (embedded) {
+            highlights = embedded.highlights; comments = embedded.comments; customBookmarks = embedded.customBookmarks;
+            freeTexts = embedded.freeTexts; signatures = embedded.signatures;
+          } else {
+            highlights = (savedAnno.highlights || []).map(h => ({ ...h, color: normalizeHighlightColor(h.color) }));
+            comments = savedAnno.comments || [];
+            freeTexts = Array.isArray(savedAnno.freeTexts) ? savedAnno.freeTexts : []; signatures = [];
+            customBookmarks = JSON.parse(localStorage.getItem(`selig_bm_${docKey}`) || "[]");
+          }
+          hasUnsavedChanges = false;
+        }
+
+        DOC_BUTTON_IDS.forEach(id => $(id).disabled = false);
+        $("btnSig").disabled = !pendingSig;
+        $("pageCount").textContent = pdfDoc.numPages;
+        $("compressInfo").textContent = `Taille source : ${Math.round(pdfBytes.byteLength / 1024)} Ko`;
+        updateSplitInfo();
+        $("emptyState").style.display = "none"; $("pageWrap").style.display = "block";
+        setCursorMode(); await renderBookmarks(); await inspectFormFields(); await renderPage(); showPageBar();
+
+        const extra = [];
+        if (freeTexts.length) extra.push(`${freeTexts.length} champ(s)`);
+        if (signatures.length) extra.push(`${signatures.length} signature(s)`);
+        setStatus(extra.length ? `Ouvert (modifiable : ${extra.join(", ")})` : `Ouvert : ${file.name}`);
+      } catch (e) { console.error(e); setStatus("Impossible d'ouvrir ce PDF (fichier Drive non téléchargé ?)"); }
+    }
+
+    async function renderPage() {
+      if (!pdfDoc) return;
+      window.getSelection()?.removeAllRanges();
+      hideSelectionActionBar(); hideAnnoPopover();
+      pageNum = Math.min(Math.max(1, pageNum), pdfDoc.numPages);
+      $("pageInput").value = pageNum; syncZoomSelect();
+
+      const pageFtIds = new Set(freeTexts.filter(f => f.page === pageNum).map(f => f.id));
+      for (const id of [...selectedFtIds]) if (!pageFtIds.has(id)) selectedFtIds.delete(id);
+      if (selectedSigId && !signatures.some(s => s.id === selectedSigId && s.page === pageNum)) selectedSigId = "";
+
+      const page = await pdfDoc.getPage(pageNum), vp = page.getViewport({ scale });
+      pageCssWidth = Math.round(vp.width); pageCssHeight = Math.round(vp.height);
+      const outputScale = Math.max(1, Math.min(window.devicePixelRatio || 1, 2.5, Math.sqrt(12_000_000 / Math.max(1, pageCssWidth * pageCssHeight))));
+
+      const canvas = $("pdfCanvas");
+      canvas.width = Math.floor(pageCssWidth * outputScale); canvas.height = Math.floor(pageCssHeight * outputScale);
+      canvas.style.width = `${pageCssWidth}px`; canvas.style.height = `${pageCssHeight}px`;
+      $("pageWrap").style.width = `${pageCssWidth}px`; $("pageWrap").style.height = `${pageCssHeight}px`; $("pageWrap").style.transform = "";
+
+      const hideCanvasAnnots = hasEmbeddedSelig || fieldWidgets.length > 0;
+      const renderCtx = { canvasContext: canvas.getContext("2d"), viewport: vp, annotationMode: hideCanvasAnnots ? 0 : 1 };
+      if (outputScale !== 1) renderCtx.transform = [outputScale, 0, 0, outputScale, 0, 0];
+      await page.render(renderCtx).promise;
+
+      // Construction rapide du calque texte en 2 passes (évite le ralentissement par reflow)
+      const tl = $("textLayer"); tl.innerHTML = ""; pageSpanMap = [];
+      const textContent = await page.getTextContent(), styles = textContent.styles || {};
+      const frag = document.createDocumentFragment(), toScale = [];
+      let cursor = 0;
+      for (const item of textContent.items) {
+        if (!("str" in item) || !item.str) continue;
+        const tx = pdfjsLib.Util.transform(vp.transform, item.transform), fontHeight = Math.hypot(tx[2], tx[3]);
+        const span = document.createElement("span");
+        span.textContent = item.str; span.style.left = `${tx[4]}px`; span.style.top = `${tx[5] - fontHeight * 0.88}px`;
+        span.style.fontSize = `${fontHeight}px`; span.style.fontFamily = styles[item.fontName]?.fontFamily || "sans-serif";
+        frag.appendChild(span);
+        if (item.width > 0) toScale.push({ span, target: item.width * scale, angle: Math.atan2(tx[1], tx[0]) });
+        const start = cursor; cursor += item.str.length; pageSpanMap.push({ span, start, end: cursor }); cursor += 1;
+      }
+      tl.appendChild(frag);
+      const widths = toScale.map(e => e.span.getBoundingClientRect().width);
+      for (let i = 0; i < toScale.length; i++) {
+        const measured = widths[i];
+        if (measured > 0) {
+          const { span, target, angle } = toScale[i], sx = target / measured;
+          span.style.transform = angle !== 0 ? `rotate(${angle}rad) scaleX(${sx})` : `scaleX(${sx})`;
+        }
+      }
+
+      renderSearchHighlights(); renderAnnotations(); renderFormOverlay(vp); renderFreeTexts(); renderSignatures(); updateFreeTextBar(); renderCommentList();
+    }
+
+    async function fitPageToViewport() {
+      if (!pdfDoc) return;
+      const vp1 = (await pdfDoc.getPage(pageNum)).getViewport({ scale: 1 }), dzEl = $("dropZone");
+      scale = clampScale(Math.min(Math.max(200, dzEl.clientWidth - 48) / vp1.width, Math.max(200, dzEl.clientHeight - ($("pageBar").offsetHeight || 40) - 58) / vp1.height));
+      await renderPage(); setStatus(`Page cadrée (${Math.round(scale * 100)}%)`);
+    }
+    async function fitPageToWidth() {
+      if (!pdfDoc) return;
+      const vp1 = (await pdfDoc.getPage(pageNum)).getViewport({ scale: 1 });
+      scale = clampScale(Math.max(200, $("dropZone").clientWidth - 48) / vp1.width);
+      await renderPage(); setStatus(`Largeur ajustée (${Math.round(scale * 100)}%)`);
+    }
+
+    function renderSearchHighlights() {
+      const layer = $("searchLayer"); layer.innerHTML = "";
+      if (!searchMatches.length) return;
+      const pageMatches = searchMatches.map((m, idx) => ({ ...m, idx })).filter(m => m.page === pageNum);
+      if (!pageMatches.length) return;
+      const wrapRect = $("pageWrap").getBoundingClientRect(); if (!wrapRect.width || !wrapRect.height) return;
+      for (const m of pageMatches) {
+        const startEntry = pageSpanMap.find(s => m.start >= s.start && m.start < s.end) || pageSpanMap.find(s => s.end > m.start);
+        const endEntry = pageSpanMap.find(s => m.end > s.start && m.end <= s.end) || pageSpanMap[pageSpanMap.length - 1];
+        if (!startEntry?.span.firstChild || !endEntry?.span.firstChild) continue;
+        try {
+          const range = document.createRange();
+          range.setStart(startEntry.span.firstChild, Math.max(0, Math.min(startEntry.span.firstChild.length, m.start - startEntry.start)));
+          range.setEnd(endEntry.span.firstChild, Math.max(0, Math.min(endEntry.span.firstChild.length, m.end - endEntry.start)));
+          for (const r of range.getClientRects()) {
+            if (r.width < 2 || r.height < 2) continue;
+            const div = document.createElement("div"); div.className = "search-hit" + (m.idx === currentMatchIdx ? " current" : "");
+            div.style.left = `${r.left - wrapRect.left}px`; div.style.top = `${r.top - wrapRect.top}px`; div.style.width = `${r.width}px`; div.style.height = `${r.height}px`;
+            layer.appendChild(div);
+          }
+        } catch {}
+      }
+    }
+    async function runSearch() {
+      const q = $("searchInput").value.trim().toLowerCase(); if (!pdfDoc) return;
+      if (!q) { clearSearch(); return setStatus("Recherche vide"); }
+      searchQuery = q; searchMatches = []; currentMatchIdx = -1;
+      for (let p = 1; p <= pdfDoc.numPages; p++) {
+        const tc = await (await pdfDoc.getPage(p)).getTextContent();
+        const text = tc.items.filter(i => "str" in i && i.str).map(i => i.str).join(" ").toLowerCase();
+        let pos = 0;
+        while ((pos = text.indexOf(q, pos)) !== -1) { searchMatches.push({ page: p, start: pos, end: pos + q.length }); pos += Math.max(1, q.length); }
+      }
+      if (!searchMatches.length) { $("searchLayer").innerHTML = ""; $("searchCount").textContent = "0/0"; $("btnSearchPrev").disabled = true; $("btnSearchNext").disabled = true; return setStatus("Aucune occurrence"); }
+      const first = searchMatches.findIndex(m => m.page >= pageNum);
+      currentMatchIdx = first !== -1 ? first : 0;
+      $("btnSearchPrev").disabled = searchMatches.length < 2; $("btnSearchNext").disabled = searchMatches.length < 2;
+      await goToMatch(currentMatchIdx);
+    }
+    async function goToMatch(idx) {
+      if (!searchMatches.length) return;
+      currentMatchIdx = (idx + searchMatches.length) % searchMatches.length;
+      const m = searchMatches[currentMatchIdx];
+      $("searchCount").textContent = `${currentMatchIdx + 1}/${searchMatches.length}`;
+      if (m.page !== pageNum) { pageNum = m.page; await renderPage(); } else renderSearchHighlights();
+      showPageBar(); setStatus(`Occurrence ${currentMatchIdx + 1}/${searchMatches.length} (p.${m.page})`);
+    }
+    $("btnSearch").onclick = runSearch;
+    $("searchInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); if (searchMatches.length && $("searchInput").value.trim().toLowerCase() === searchQuery) goToMatch(currentMatchIdx + (e.shiftKey ? -1 : 1)); else runSearch(); } });
+    $("btnSearchPrev").onclick = () => goToMatch(currentMatchIdx - 1);
+    $("btnSearchNext").onclick = () => goToMatch(currentMatchIdx + 1);
+
+    // --- Zoom trackpad & gestes tactiles ---
+    let wheelZoomTimer = null;
+    $("dropZone").addEventListener("wheel", (e) => {
+      if (!pdfDoc || (!e.ctrlKey && !e.metaKey)) return;
+      e.preventDefault();
+      scale = clampScale(scale * (e.deltaY < 0 ? 1.08 : 0.92)); syncZoomSelect();
+      clearTimeout(wheelZoomTimer); wheelZoomTimer = setTimeout(() => renderPage(), 90);
+    }, { passive: false });
+
+    let pinchStartDist = 0, pinchStartScale = 1.25, pinchRatio = 1;
+    let swipeStartX = 0, swipeStartY = 0, swipeStartTime = 0, swipeStartScrollLeft = 0;
+    let swipeTracking = false, gestureUsedMultiTouch = false, lastTapTime = 0, lastTapX = 0, lastTapY = 0;
+    const touchDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+    const hasActiveTextSelection = () => { const sel = window.getSelection(); return !!(pendingSelection || (sel && !sel.isCollapsed && sel.toString().trim())); };
+
+    $("dropZone").addEventListener("touchstart", (e) => {
+      if (!pdfDoc) return;
+      if (e.touches.length >= 2) {
+        gestureUsedMultiTouch = true; swipeTracking = false;
+        if (e.touches.length === 2) { pinchStartDist = touchDist(e.touches[0], e.touches[1]); pinchStartScale = scale; pinchRatio = 1; }
+        return;
+      }
+      if (e.touches.length === 1) {
+        gestureUsedMultiTouch = false;
+        const t = e.touches[0]; swipeStartX = t.clientX; swipeStartY = t.clientY; swipeStartTime = Date.now(); swipeStartScrollLeft = $("dropZone").scrollLeft;
+        swipeTracking = !sigMode && !freeTextMode && !e.target.closest(".field-box, .ft-box, .sig-item, .page-bar, input, button, select") && !hasActiveTextSelection();
+      }
+    }, { passive: true });
+    $("dropZone").addEventListener("touchmove", (e) => {
+      if (!pdfDoc || e.touches.length !== 2 || !pinchStartDist) return;
+      e.preventDefault();
+      pinchRatio = touchDist(e.touches[0], e.touches[1]) / pinchStartDist;
+      $("pageWrap").style.transform = `scale(${clampScale(pinchStartScale * pinchRatio) / scale})`;
+    }, { passive: false });
+    $("dropZone").addEventListener("touchend", (e) => {
+      if (!pdfDoc) return;
+      if (pinchStartDist && e.touches.length < 2) {
+        const newScale = clampScale(pinchStartScale * pinchRatio); pinchStartDist = 0; $("pageWrap").style.transform = "";
+        if (newScale !== scale) { scale = newScale; renderPage(); }
+        return;
+      }
+      if (swipeTracking && !gestureUsedMultiTouch && e.touches.length === 0 && e.changedTouches.length === 1) {
+        swipeTracking = false; if (hasActiveTextSelection()) return;
+        const t = e.changedTouches[0], dx = t.clientX - swipeStartX, dy = t.clientY - swipeStartY;
+        if (!(Date.now() - swipeStartTime < 650 && Math.abs(dx) >= 65 && Math.abs(dx) > Math.abs(dy) * 1.5)) return;
+        const dzEl = $("dropZone"), canScrollH = dzEl.scrollWidth > dzEl.clientWidth + 6;
+        const atLeft = swipeStartScrollLeft <= 8 && dzEl.scrollLeft <= 8;
+        const atRight = (swipeStartScrollLeft + dzEl.clientWidth >= dzEl.scrollWidth - 8) && (dzEl.scrollLeft + dzEl.clientWidth >= dzEl.scrollWidth - 8);
+        if (dx < 0 && (!canScrollH || atRight) && pageNum < pdfDoc.numPages) { lastTapTime = 0; pageNum++; dzEl.scrollTop = 0; renderPage(); showPageBar(); }
+        else if (dx > 0 && (!canScrollH || atLeft) && pageNum > 1) { lastTapTime = 0; pageNum--; dzEl.scrollTop = 0; renderPage(); showPageBar(); }
+      }
+    }, { passive: true });
+    $("dropZone").addEventListener("touchcancel", () => { swipeTracking = false; gestureUsedMultiTouch = false; pinchStartDist = 0; $("pageWrap").style.transform = ""; });
+
+    $("pageWrap").addEventListener("touchend", (e) => {
+      if (!pdfDoc || sigMode || freeTextMode || pinchStartDist || gestureUsedMultiTouch || e.changedTouches.length !== 1) return;
+      if (e.target.closest(".field-box, .ft-box, .sig-item")) return;
+      const t = e.changedTouches[0];
+      if (Math.hypot(t.clientX - swipeStartX, t.clientY - swipeStartY) > 20) return;
+      const now = Date.now();
+      if (now - lastTapTime < 320 && Math.hypot(t.clientX - lastTapX, t.clientY - lastTapY) < 35) {
+        e.preventDefault(); lastTapTime = 0; window.getSelection()?.removeAllRanges(); hideSelectionActionBar(); hideAnnoPopover(); fitPageToWidth();
+      } else { lastTapTime = now; lastTapX = t.clientX; lastTapY = t.clientY; showPageBar(); }
+    }, { passive: false });
+
+    function inspectAnnotationsAtPoint(clientX, clientY) {
+      const r = $("pageWrap").getBoundingClientRect(); if (!r.width || !r.height) return false;
+      const nx = (clientX - r.left) / r.width, ny = (clientY - r.top) / r.height, pad = 0.004;
+      const hitC = comments.filter(c => c.page === pageNum && c.rects.some(rc => nx >= rc.x - pad && nx <= rc.x + rc.w + pad && ny >= rc.y - pad && ny <= rc.y + rc.h + pad));
+      const hitH = highlights.filter(hl => hl.page === pageNum && hl.rects.some(rc => nx >= rc.x - pad && nx <= rc.x + rc.w + pad && ny >= rc.y - pad && ny <= rc.y + rc.h + pad));
+      if (hitC.length || hitH.length) {
+        selectedHlId = hitH[hitH.length - 1]?.id || ""; activeCommentId = hitC[hitC.length - 1]?.id || "";
+        renderAnnotations(); renderCommentList(); showAnnoPopover(clientX, clientY, hitC, hitH); return true;
+      }
+      hideAnnoPopover(); return false;
+    }
+
+    // --- Formulaire AcroForm ---
+    function renderFormOverlay(vp) {
+      const layer = $("formLayer"); layer.innerHTML = "";
+      for (const w of fieldWidgets.filter(w => w.page === pageNum)) {
+        const [x1, y1, x2, y2] = vp.convertToViewportRectangle(w.rect);
+        const left = Math.min(x1, x2), top = Math.min(y1, y2), width = Math.max(12, Math.abs(x2 - x1)), height = Math.max(12, Math.abs(y2 - y1));
+        const div = document.createElement("div"); div.className = "field-box" + (w.key === focusedFieldKey ? " active" : "");
+        div.style.left = `${left}px`; div.style.top = `${top}px`; div.style.width = `${width}px`; div.style.height = `${height}px`;
+        div.style.fontSize = `${Math.max(9, Math.min(16, height * 0.72))}px`;
+        div.textContent = w.kind === "checkbox" ? (fieldValues[w.key] ? "✓" : "") : (fieldValues[w.key] || "");
+        div.onclick = (e) => {
+          e.stopPropagation(); showPageBar(); hideAnnoPopover(); focusedFieldKey = w.key;
+          if (w.kind === "checkbox") {
+            fieldValues[w.key] = !fieldValues[w.key]; markDirty();
+            const cb = document.querySelector(`input[data-field-key="${CSS.escape(w.key)}"]`); if (cb) cb.checked = !!fieldValues[w.key];
+          }
+          renderFormOverlay(vp); syncSidebarFieldFocus();
+        };
+        layer.appendChild(div);
+      }
+    }
+    const syncSidebarFieldFocus = () => document.querySelectorAll(".form-row").forEach(r => r.classList.toggle("focused", r.dataset.fieldKey === focusedFieldKey));
+
+    // --- Sélection texte (texte du PDF + champs libres remplis) pour surlignage / commentaire / Gemini ---
+    function isSelectionInsideAnnotatableLayer(sel) {
+      if (!sel || sel.isCollapsed || sel.rangeCount === 0) return false;
+      const tl = $("textLayer"), ftl = $("freeTextLayer"), range = sel.getRangeAt(0);
+      return tl.contains(range.startContainer) || tl.contains(range.endContainer)
+        || ftl.contains(range.startContainer) || ftl.contains(range.endContainer);
+    }
+    function getSelectionRectsInPage() {
+      const sel = window.getSelection(); if (!isSelectionInsideAnnotatableLayer(sel)) return [];
+      const wrapRect = $("pageWrap").getBoundingClientRect(); if (!wrapRect.width || !wrapRect.height) return [];
+      const raw = [];
+      for (const r of sel.getRangeAt(0).getClientRects()) {
+        if (r.width < 2 || r.height < 2) continue;
+        raw.push({ x: Math.max(0, (r.left - wrapRect.left) / wrapRect.width), y: Math.max(0, (r.top - wrapRect.top) / wrapRect.height), w: r.width / wrapRect.width, h: r.height / wrapRect.height });
+      }
+      raw.sort((a, b) => Math.abs(a.y - b.y) < 0.008 ? a.x - b.x : a.y - b.y);
+      const merged = [];
+      for (const r of raw) {
+        const last = merged[merged.length - 1];
+        if (last && Math.abs(last.y - r.y) < 0.008 && Math.abs(last.h - r.h) < 0.01 && r.x <= last.x + last.w + 0.01) {
+          const right = Math.max(last.x + last.w, r.x + r.w);
+          last.y = Math.min(last.y, r.y); last.h = Math.max(last.h, r.h); last.w = right - last.x;
+        } else merged.push({ ...r });
+      }
+      return merged;
+    }
+    function getCurrentSelectionPayload() {
+      const sel = window.getSelection(), liveText = sel ? sel.toString().trim() : "";
+      const liveRects = liveText ? getSelectionRectsInPage() : [];
+      if (liveText && liveRects.length) return { text: liveText, rects: liveRects, page: pageNum, context: extractSelectionContext(sel, liveText) };
+      return pendingSelection;
+    }
+    function applyHighlightWithColor(colorVal) {
+      const payload = getCurrentSelectionPayload(); if (!payload) return;
+      window.getSelection()?.removeAllRanges(); hideSelectionActionBar();
+      const id = crypto.randomUUID();
+      highlights.push({ id, page: payload.page, color: normalizeHighlightColor(colorVal), label: payload.text.length > 28 ? `${payload.text.slice(0, 28)}…` : payload.text, rects: payload.rects.map(r => ({ ...r })) });
+      selectedHlId = id; markDirty(); saveLocal(); renderAnnotations(); setStatus("Texte surligné");
+    }
+    function applyCommentOnSelection() {
+      const payload = getCurrentSelectionPayload(); if (!payload) return;
+      const savedRects = payload.rects.map(r => ({ ...r })), savedPage = payload.page;
+      window.getSelection()?.removeAllRanges(); hideSelectionActionBar();
+      openCommentModal(`Nouveau commentaire (p.${savedPage})`, "", (text) => {
+        const id = crypto.randomUUID();
+        comments.push({ id, page: savedPage, text, rects: savedRects });
+        activeCommentId = id; markDirty(); saveLocal(); renderAnnotations(); renderCommentList(); setStatus("Commentaire ajouté");
+      });
+    }
+    function renderAnnotations() {
+      const layer = $("annoLayer"); layer.innerHTML = "";
+      const w = pageCssWidth || $("pageWrap").clientWidth || 0, h = pageCssHeight || $("pageWrap").clientHeight || 0;
+      for (const hl of highlights.filter(x => x.page === pageNum)) {
+        const color = normalizeHighlightColor(hl.color);
+        hl.color = color;
+        for (const r of hl.rects) {
+          const div = document.createElement("div"); div.className = "hl-rect" + (hl.id === selectedHlId ? " selected" : "");
+          div.style.left = `${r.x * w}px`; div.style.top = `${r.y * h}px`; div.style.width = `${r.w * w}px`; div.style.height = `${r.h * h}px`; div.style.background = color;
+          layer.appendChild(div);
+        }
+      }
+      for (const c of comments.filter(x => x.page === pageNum)) {
+        for (const r of c.rects) {
+          const line = document.createElement("div"); line.className = "comment-line" + (c.id === activeCommentId ? " active" : "");
+          line.style.left = `${r.x * w}px`; line.style.top = `${(r.y + r.h) * h - 2}px`; line.style.width = `${r.w * w}px`;
+          layer.appendChild(line);
+        }
+      }
+      renderHighlightList();
+    }
+    function editComment(id) {
+      const c = comments.find(x => x.id === id); if (!c) return;
+      openCommentModal(`Modifier le commentaire (p.${c.page})`, c.text,
+        (nextText) => { c.text = nextText; markDirty(); saveLocal(); renderAnnotations(); renderCommentList(); },
+        () => { comments = comments.filter(x => x.id !== id); if (activeCommentId === id) activeCommentId = ""; markDirty(); saveLocal(); renderAnnotations(); renderCommentList(); }
+      );
+    }
+    function renderCommentList() {
+      const box = $("commentList"), q = ($("commentSearch").value || "").trim().toLowerCase();
+      const filtered = [...comments].sort((a, b) => a.page - b.page).filter(c => !q || c.text.toLowerCase().includes(q) || `page ${c.page}`.includes(q) || `p.${c.page}`.includes(q));
+      if (!filtered.length) return (box.innerHTML = `<span class='hint'>${q ? "Aucun commentaire trouvé" : "Aucun commentaire"}</span>`);
+      box.innerHTML = "";
+      for (const c of filtered) {
+        const row = document.createElement("div"); row.className = "item" + (c.id === activeCommentId ? " selected" : "");
+        const span = document.createElement("span"); span.className = "bookmark"; span.textContent = `p.${c.page} — ${c.text}`; span.title = span.textContent;
+        span.onclick = async () => { activeCommentId = c.id; if (c.page !== pageNum) { pageNum = c.page; await renderPage(); showPageBar(); } else renderAnnotations(); renderCommentList(); };
+        const editBtn = document.createElement("button"); editBtn.textContent = "✎"; editBtn.title = "Modifier"; editBtn.onclick = (e) => { e.stopPropagation(); editComment(c.id); };
+        const del = document.createElement("button"); del.textContent = "×"; del.onclick = (e) => { e.stopPropagation(); comments = comments.filter(x => x.id !== c.id); markDirty(); saveLocal(); renderAnnotations(); renderCommentList(); };
+        row.append(span, editBtn, del); box.appendChild(row);
+      }
+    }
+    $("commentSearch").oninput = renderCommentList;
+
+    let selChangeTimer = null;
+    document.addEventListener("selectionchange", () => {
+      if (!pdfDoc || sigMode || freeTextMode) return;
+      clearTimeout(selChangeTimer);
+      selChangeTimer = setTimeout(() => {
+        const sel = window.getSelection(), text = sel ? sel.toString().trim() : "";
+        if (!text || !isSelectionInsideAnnotatableLayer(sel)) { hideSelectionActionBar(); return; }
+        const rects = getSelectionRectsInPage(); if (!rects.length) { hideSelectionActionBar(); return; }
+        hideAnnoPopover();
+        pendingSelection = { text, rects, page: pageNum, context: extractSelectionContext(sel, text) };
+        $("selActionBar").classList.add("visible");
+        $("selActionBar").classList.toggle("stacked", $("ftBar").classList.contains("visible"));
+      }, 100);
+    });
+    document.querySelectorAll("#selActionBar .color-dot").forEach((btn) => {
+      btn.addEventListener("mousedown", (e) => e.preventDefault());
+      btn.addEventListener("touchstart", (e) => { e.preventDefault(); applyHighlightWithColor(btn.dataset.hlColor); }, { passive: false });
+      btn.addEventListener("click", () => applyHighlightWithColor(btn.dataset.hlColor));
+    });
+    $("btnSelComment").addEventListener("mousedown", (e) => e.preventDefault());
+    $("btnSelComment").addEventListener("touchstart", (e) => { e.preventDefault(); applyCommentOnSelection(); }, { passive: false });
+    $("btnSelComment").addEventListener("click", () => applyCommentOnSelection());
+
+    $("btnSelGemini").addEventListener("mousedown", (e) => e.preventDefault());
+    $("btnSelGemini").addEventListener("touchstart", (e) => { e.preventDefault(); openGeminiForSelection(); }, { passive: false });
+    $("btnSelGemini").addEventListener("click", () => openGeminiForSelection());
+
+    $("btnCancelSelection").onclick = () => { window.getSelection()?.removeAllRanges(); hideSelectionActionBar(); };
+
+    // --- Navigation & contrôles principaux ---
+    $("zoomOut").onclick = () => { scale = clampScale(scale - 0.25); renderPage(); };
+    $("zoomIn").onclick = () => { scale = clampScale(scale + 0.25); renderPage(); };
+    $("zoomSelect").onchange = (e) => { scale = clampScale(Number(e.target.value)); renderPage(); };
+    $("btnFitPage").onclick = fitPageToViewport;
+    $("btnFitWidth").onclick = fitPageToWidth;
+
+    $("btnOpenPdf").onclick = async () => {
+      if (window.showOpenFilePicker) {
+        try {
+          const [handle] = await window.showOpenFilePicker({ multiple: false, types: [{ description: "Fichier PDF", accept: { "application/pdf": [".pdf"] } }] });
+          return await loadFile(await handle.getFile(), false, 1, handle);
+        } catch (err) { if (err?.name === "AbortError") return; }
+      }
+      $("pdfInput").click();
+    };
+    $("pdfInput").onchange = (e) => { loadFile(e.target.files?.[0]); e.target.value = ""; };
+    $("prevPage").onclick = () => { pageNum--; renderPage(); showPageBar(); };
+    $("nextPage").onclick = () => { pageNum++; renderPage(); showPageBar(); };
+    $("pageInput").onchange = (e) => { pageNum = Number(e.target.value) || 1; renderPage(); showPageBar(); };
+    $("btnPrint").onclick = () => window.print();
+
+    $("btnSig").onclick = () => {
+      if (!pdfDoc || !pendingSig) return;
+      freeTextMode = ""; ftMultiSelectMode = false; sigMode = !sigMode; setCursorMode();
+      setStatus(sigMode ? "Clique sur la page pour poser la signature" : "Mode pose signature annulé");
+    };
+
+    $("pageWrap").onclick = (e) => {
+      showPageBar(); if (!pdfDoc) return;
+      if (sigMode && pendingSig) {
+        const r = $("pageWrap").getBoundingClientRect(), wNorm = sigDefaultWidth;
+        const hNorm = (wNorm * r.width * pendingSig.aspect) / Math.max(1, r.height);
+        const x = Math.min(Math.max(0, 1 - wNorm), Math.max(0, (e.clientX - r.left) / r.width - wNorm / 2));
+        const y = Math.min(Math.max(0, 1 - hNorm), Math.max(0, (e.clientY - r.top) / r.height - hNorm / 2));
+        const id = crypto.randomUUID();
+        signatures.push({ id, page: pageNum, x, y, w: wNorm, aspect: pendingSig.aspect, mime: "image/png", bytes: pendingSig.bytes, url: pendingSig.url });
+        selectedSigId = id; sigMode = false; setCursorMode(); markDirty(); renderSignatures(); syncSigSizeControls(wNorm);
+        return setStatus("Signature posée — glisse pour déplacer ou tire le coin bleu");
+      }
+      if (e.target.closest(".field-box, .ft-box, .sig-item")) return;
+      if (selectedSigId) { selectedSigId = ""; renderSignatures(); }
+      if (freeTextMode === "text" || freeTextMode === "check") {
+        pruneEmptyFreeTexts();
+        const r = $("pageWrap").getBoundingClientRect(), isCheck = freeTextMode === "check", pxSize = ftDefaultSize * scale;
+        const nx = Math.min(0.96, Math.max(0, (e.clientX - r.left) / r.width - (isCheck ? (pxSize * 0.35) / r.width : 0)));
+        const ny = Math.min(0.96, Math.max(0, (e.clientY - r.top) / r.height - (pxSize * 0.55) / r.height));
+        const id = crypto.randomUUID();
+        freeTexts.push({ id, page: pageNum, x: nx, y: ny, text: isCheck ? "X" : "", size: ftDefaultSize, color: ftDefaultColor, bold: isCheck ? true : ftDefaultBold, kind: isCheck ? "check" : "text" });
+        selectedFtIds = new Set([id]); markDirty(); saveLocal(); renderFreeTexts(isCheck ? "" : id); updateFreeTextBar();
+        return setStatus(isCheck ? "Croix posée — clique une autre case ou Terminer" : "Saisis ton texte (glisse ✥ pour ajuster)");
+      }
+      if (selectedFtIds.size && !(e.ctrlKey || e.metaKey)) { pruneEmptyFreeTexts(); selectedFtIds.clear(); ftMultiSelectMode = false; renderFreeTexts(); updateFreeTextBar(); }
+      const sel = window.getSelection();
+      if (sel && !sel.isCollapsed && sel.toString().trim()) return;
+      inspectAnnotationsAtPoint(e.clientX, e.clientY);
+    };
+
+    async function inspectFormFields() {
+      const box = $("formFields"); box.innerHTML = ""; fieldWidgets = []; fieldValues = {};
+      if (!PDFDocument || !pdfDoc) return;
+      try {
+        const doc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true }), fields = doc.getForm().getFields();
+        if (!fields.length) return (box.innerHTML = "<span class='hint'>Aucun champ AcroForm</span>");
+        const pageRefs = new Map();
+        for (let i = 0; i < pdfDoc.numPages; i++) { const p = await pdfDoc.getPage(i + 1); pageRefs.set(p._pdfPageRef?.toString() || String(i), i + 1); }
+        for (const f of fields) {
+          const name = f.getName(), isCheck = f.constructor.name.includes("CheckBox"), widgets = f.acroField?.getWidgets?.() || [];
+          widgets.forEach((w, idx) => {
+            const rect = w.getRectangle?.(); if (!rect) return;
+            const key = `${name}#${idx}`, pNum = pageRefs.get(w.P?.()?.toString()) || 1, friendly = formatFieldLabel(name, idx, widgets.length);
+            fieldWidgets.push({ key, name, kind: isCheck ? "checkbox" : "text", page: pNum, rect: [rect.x, rect.y, rect.x + rect.width, rect.y + rect.height] });
+            fieldValues[key] = isCheck ? f.isChecked() : (f.getText?.() || "");
+            const row = document.createElement("div"); row.className = "form-row"; row.dataset.fieldKey = key; row.title = name;
+            const focusWidget = async () => { focusedFieldKey = key; if (pNum !== pageNum) { pageNum = pNum; await renderPage(); showPageBar(); } else renderPage(); syncSidebarFieldFocus(); };
+            row.onmouseenter = () => { focusedFieldKey = key; renderPage(); syncSidebarFieldFocus(); };
+            if (isCheck) {
+              const lbl = document.createElement("label"), cb = document.createElement("input");
+              cb.type = "checkbox"; cb.checked = !!fieldValues[key]; cb.dataset.fieldKey = key; cb.onfocus = focusWidget;
+              cb.onchange = async () => { fieldValues[key] = cb.checked; markDirty(); await focusWidget(); };
+              lbl.append(cb, " ", friendly); row.appendChild(lbl);
+            } else {
+              const span = document.createElement("span"); span.textContent = friendly;
+              const inp = document.createElement("input"); inp.type = "text"; inp.value = fieldValues[key]; inp.dataset.fieldKey = key; inp.onfocus = focusWidget;
+              inp.oninput = async () => { fieldValues[key] = inp.value; markDirty(); await focusWidget(); };
+              row.append(span, inp);
+            }
+            box.appendChild(row);
+          });
+        }
+      } catch { box.innerHTML = "<span class='hint'>Formulaire non lisible</span>"; }
+    }
+
+    async function renderBookmarks() {
+      const box = $("bookmarks"); box.innerHTML = "";
+      const outline = await pdfDoc.getOutline();
+      if (outline?.length) {
+        for (const it of outline) {
+          const div = document.createElement("div"); div.className = "item bookmark"; div.textContent = `PDF : ${it.title}`;
+          div.onclick = async () => { const dest = typeof it.dest === "string" ? await pdfDoc.getDestination(it.dest) : it.dest; if (dest) { pageNum = (await pdfDoc.getPageIndex(dest[0])) + 1; renderPage(); showPageBar(); } };
+          box.appendChild(div);
+        }
+      }
+      customBookmarks.forEach((b, i) => {
+        const div = document.createElement("div"); div.className = "item";
+        const go = document.createElement("span"); go.className = "bookmark"; go.textContent = `★ ${b.label} (p.${b.page})`;
+        go.onclick = () => { pageNum = b.page; renderPage(); showPageBar(); };
+        const del = document.createElement("button"); del.textContent = "×";
+        del.onclick = () => { customBookmarks.splice(i, 1); markDirty(); saveLocal(); renderBookmarks(); };
+        div.append(go, del); box.appendChild(div);
+      });
+      if (!outline?.length && !customBookmarks.length) box.innerHTML = "<span class='hint'>Aucun signet</span>";
+    }
+    $("btnAddBm").onclick = () => openNameModal("Nom du signet", `Page ${pageNum}`, (label) => { customBookmarks.push({ page: pageNum, label }); markDirty(); saveLocal(); renderBookmarks(); });
+
+    function parseRange(str, max) {
+      const set = new Set();
+      for (const part of str.split(",").map(s => s.trim()).filter(Boolean)) {
+        if (part.includes("-")) { const [a, b] = part.split("-").map(Number); for (let i = Math.max(1, a); i <= Math.min(max, b); i++) set.add(i - 1); }
+        else { const n = Number(part); if (n >= 1 && n <= max) set.add(n - 1); }
+      }
+      return [...set].sort((a, b) => a - b);
+    }
+
+    async function removePagesByIndices(removeIdx) {
+      if (!pdfBytes || !PDFDocument) return;
+      const src = await PDFDocument.load(pdfBytes, { ignoreEncryption: true }), total = src.getPageCount(), removeSet = new Set(removeIdx.filter(i => i >= 0 && i < total));
+      if (!removeSet.size) return setStatus("Plage de pages invalide");
+      if (removeSet.size >= total) return setStatus("Impossible de supprimer toutes les pages");
+      const keepIdx = []; for (let i = 0; i < total; i++) if (!removeSet.has(i)) keepIdx.push(i);
+      const out = await PDFDocument.create(); (await out.copyPages(src, keepIdx)).forEach(p => out.addPage(p));
+      const newBytes = await out.save();
+      const remap = (p) => { if (removeSet.has(p - 1)) return null; let sh = 0; for (const r of removeSet) if (r < p - 1) sh++; return p - sh; };
+      highlights = highlights.map(x => { const np = remap(x.page); return np ? { ...x, page: np } : null; }).filter(Boolean);
+      comments = comments.map(x => { const np = remap(x.page); return np ? { ...x, page: np } : null; }).filter(Boolean);
+      customBookmarks = customBookmarks.map(x => { const np = remap(x.page); return np ? { ...x, page: np } : null; }).filter(Boolean);
+      signatures = signatures.map(x => { const np = remap(x.page); return np ? { ...x, page: np } : null; }).filter(Boolean);
+      freeTexts = freeTexts.map(x => { const np = remap(x.page); return np ? { ...x, page: np } : null; }).filter(Boolean);
+      $("deleteRange").value = ""; markDirty();
+      await loadFile(new File([newBytes], `${baseName}.pdf`, { type: "application/pdf" }), true, Math.min(pageNum, keepIdx.length));
+      saveLocal(); setStatus(`${removeSet.size} page(s) supprimée(s) — pense à sauver`);
+    }
+    $("btnDeletePages").onclick = () => pdfDoc && removePagesByIndices(parseRange($("deleteRange").value, pdfDoc.numPages));
+    $("btnDeleteCurrent").onclick = () => pdfDoc && removePagesByIndices([pageNum - 1]);
+
+    $("btnExtract").onclick = async () => {
+      const src = await PDFDocument.load(pdfBytes, { ignoreEncryption: true }), idx = parseRange($("extractRange").value, src.getPageCount());
+      if (!idx.length) return setStatus("Plage invalide");
+      openNameModal("Nom de l'extrait PDF", `${baseName}_extrait`, async (name) => {
+        const out = await PDFDocument.create(); (await out.copyPages(src, idx)).forEach(p => out.addPage(p));
+        const saved = await saveBytesWithPicker(await out.save(), name);
+        if (saved) setStatus(`Extrait enregistré : ${saved}`);
+      });
+    };
+
+    $("btnSplit").onclick = async () => {
+      if (!pdfBytes || !PDFDocument) return;
+      if (!JSZip) return setStatus("Module ZIP indisponible (vérifie la connexion)");
+      const chunkSize = getSplitChunkSize(); $("splitChunkSize").value = chunkSize; updateSplitInfo();
+      openNameModal("Nom de l'archive ZIP", `${baseName}_lots_${chunkSize}p`, async (zipName) => {
+        try {
+          const src = await PDFDocument.load(pdfBytes, { ignoreEncryption: true }), total = src.getPageCount(), totalLots = Math.ceil(total / chunkSize);
+          const pad = (n) => String(n).padStart(Math.max(2, String(total).length), "0"), zip = new JSZip();
+          for (let start = 0, lot = 1; start < total; start += chunkSize, lot++) {
+            const end = Math.min(start + chunkSize, total), indices = [];
+            setStatus(`Découpage lot ${lot}/${totalLots} (p.${start + 1}-${end})...`);
+            for (let i = start; i < end; i++) indices.push(i);
+            const partDoc = await PDFDocument.create(); (await partDoc.copyPages(src, indices)).forEach(p => partDoc.addPage(p));
+            zip.file(`${baseName}_p${pad(start + 1)}-${pad(end)}.pdf`, await partDoc.save());
+          }
+          setStatus("Création de l'archive ZIP...");
+          const saved = await saveFileWithPicker(await zip.generateAsync({ type: "blob", compression: "STORE" }), zipName, { ext: "zip", mime: "application/zip", description: "Archive ZIP" });
+          setStatus(saved ? `Découpé (${totalLots} lots) : ${saved}` : "Découpage annulé");
+        } catch (err) { console.error(err); setStatus("Erreur lors du découpage par lots"); }
+      });
+    };
+
+    bindFileTooltip($("insertFileInfo"), () => insertSourceName ? `Fichier source : ${insertSourceName}` : "");
+    bindFileTooltip($("insertFileLabel"), () => insertSourceName ? `Fichier sélectionné : ${insertSourceName}` : "");
+    bindFileTooltip($("btnInsert"), () => insertSourceName ? `Insérer depuis : ${insertSourceName}` : "");
+    $("insertFileInput").onchange = async (e) => {
+      const f = e.target.files?.[0]; if (!f) return;
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      if (!bytes.byteLength || (!hasPdfHeader(bytes) && !/\.pdf$/i.test(f.name || ""))) { e.target.value = ""; return setStatus("Source insertion invalide (non PDF ou vide)"); }
+      insertSourceBytes = bytes; insertSourceName = f.name;
+      $("insertFileName").textContent = `📄 ${f.name}`; $("insertFileInfo").style.display = "flex"; $("btnInsert").disabled = false;
+      setStatus(`Source insertion : ${f.name}`); e.target.value = "";
+    };
+    $("btnInsert").onclick = async () => {
+      if (!pdfBytes || !insertSourceBytes) return;
+      const dst = await PDFDocument.load(pdfBytes, { ignoreEncryption: true }), src = await PDFDocument.load(insertSourceBytes, { ignoreEncryption: true });
+      const raw = $("insertRange").value.trim(), idx = raw ? parseRange(raw, src.getPageCount()) : src.getPageIndices();
+      const copied = await dst.copyPages(src, idx), pos = Math.min(Math.max(0, (Number($("insertPos").value) || 1) - 1), dst.getPageCount());
+      copied.forEach((p, i) => dst.insertPage(pos + i, p));
+      insertedBytes = await dst.save(); $("btnDownloadInserted").disabled = false; markDirty();
+      await loadFile(new File([insertedBytes], `${baseName}_insere.pdf`, { type: "application/pdf" }), true);
+      setStatus(`Pages insérées (total ${pdfDoc.numPages} p.)`);
+    };
+    $("btnDownloadInserted").onclick = () => insertedBytes && openNameModal("Nom du PDF avec pages insérées", `${baseName}_insere`, async (name) => {
+      const saved = await saveBytesWithPicker(insertedBytes, name);
+      if (saved) { hasUnsavedChanges = false; setStatus(`Enregistré : ${saved}`); }
+    });
+
+    async function encodePagesJpegPdf(quality, scaleFactor) {
+      const out = await PDFDocument.create(), tmp = document.createElement("canvas"), ctx = tmp.getContext("2d");
+      for (let p = 1; p <= pdfDoc.numPages; p++) {
+        const page = await pdfDoc.getPage(p), baseVp = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: scaleFactor });
+        tmp.width = Math.max(1, Math.round(vp.width)); tmp.height = Math.max(1, Math.round(vp.height));
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        const img = await out.embedJpg(Uint8Array.from(atob(tmp.toDataURL("image/jpeg", quality).split(",")[1]), c => c.charCodeAt(0)));
+        out.addPage([baseVp.width, baseVp.height]).drawImage(img, { x: 0, y: 0, width: baseVp.width, height: baseVp.height });
+      }
+      return out.save();
+    }
+    $("btnCompress").onclick = async () => {
+      const preset = PRESETS[compressLevel]; setStatus(`Compression ${preset.label}...`);
+      let q = preset.quality, s = preset.scale, outBytes = await encodePagesJpegPdf(q, s);
+      if (compressLevel === "low" && outBytes.byteLength >= pdfBytes.byteLength) {
+        for (const [cq, cs] of [[0.55, 0.85], [0.42, 0.7], [0.32, 0.55]]) {
+          const tryBytes = await encodePagesJpegPdf(cq, cs);
+          if (tryBytes.byteLength < outBytes.byteLength) { outBytes = tryBytes; q = cq; s = cs; }
+          if (outBytes.byteLength < pdfBytes.byteLength) break;
+        }
+      }
+      const saved = await saveBytesWithPicker(outBytes, `${baseName}_${preset.label}`);
+      $("compressInfo").textContent = `Avant : ${Math.round(pdfBytes.byteLength / 1024)} Ko → Après : ${Math.round(outBytes.byteLength / 1024)} Ko (q=${Math.round(q*100)}%, ${s}x)`;
+      if (saved) setStatus(`Compressé : ${saved}`);
+    };
+
+    // --- Export PDF : modifiable (défaut) ou aplati définitivement ---
+    async function buildExportPdfBytes(flatten) {
+      pruneEmptyFreeTexts();
+      const doc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+
+      try {
+        const form = doc.getForm();
+        for (const f of form.getFields()) {
+          try {
+            const name = f.getName(), entry = fieldWidgets.find(w => w.name === name);
+            if (!entry) continue;
+            const val = fieldValues[entry.key];
+            if (entry.kind === "checkbox") { const cb = form.getCheckBox(name); val ? cb.check() : cb.uncheck(); }
+            else form.getTextField(name).setText(String(val || ""));
+          } catch {}
+        }
+        if (flatten) { try { form.flatten(); } catch {} }
+      } catch {}
+
+      const pages = doc.getPages();
+      const getOrCreateAnnots = (page) => {
+        let annots = page.node.lookup(PDFName.of("Annots"));
+        if (!(annots instanceof PDFArray)) { annots = doc.context.obj([]); page.node.set(PDFName.of("Annots"), annots); }
+        return annots;
+      };
+      for (const page of pages) {
+        const existing = page.node.lookup(PDFName.of("Annots"));
+        if (existing instanceof PDFArray) {
+          for (let i = existing.size() - 1; i >= 0; i--) {
+            const dict = doc.context.lookup(existing.get(i));
+            if (dict && typeof dict.get === "function") {
+              if (dict.get(PDFName.of("SeligManaged"))) {
+                existing.remove(i);
+              } else if (dict.get(PDFName.of("Subtype")) === PDFName.of("Highlight")) {
+                // Rétroactif : abaisse aussi l'opacité des surlignages natifs déjà présents
+                dict.set(PDFName.of("CA"), doc.context.obj(HL_OPACITY));
+                dict.set(PDFName.of("ca"), doc.context.obj(HL_OPACITY));
+              }
+            }
+          }
+        }
+      }
+
+      if (freeTexts.length && StandardFonts && rgb) {
+        const fontRegular = await doc.embedFont(StandardFonts.Helvetica), fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
+        for (const ft of freeTexts) {
+          const p = pages[ft.page - 1]; if (!p || !ft.text) continue;
+          const box = p.getCropBox ? p.getCropBox() : { x: 0, y: 0, ...p.getSize() };
+          const bx = box.x || 0, by = box.y || 0, pw = box.width, ph = box.height;
+          const font = ft.bold ? fontBold : fontRegular, size = clampFtSize(ft.size), [cr, cg, cb] = hexToRgbArray(ft.color);
+          const sanitizedLines = String(ft.text).replace(/\r\n/g, "\n").split("\n").map(l => sanitizeForWinAnsi(l, font));
+
+          if (flatten) {
+            const color = rgb(cr, cg, cb), x = bx + ft.x * pw;
+            sanitizedLines.forEach((line, idx) => { if (line) p.drawText(line, { x, y: by + ph - (ft.y * ph) - size * (0.88 + idx * 1.2), size, font, color }); });
+          } else {
+            let maxW = 20; for (const l of sanitizedLines) if (l) maxW = Math.max(maxW, font.widthOfTextAtSize(l, size));
+            const boxW = maxW + 6, boxH = Math.max(size * 1.35, sanitizedLines.length * size * 1.2 + 4);
+            const rectX = bx + ft.x * pw, rectTop = by + ph - ft.y * ph, rectBot = rectTop - boxH;
+            let ops = `q BT /F1 ${size} Tf ${cr.toFixed(3)} ${cg.toFixed(3)} ${cb.toFixed(3)} rg\n`;
+            sanitizedLines.forEach((line, idx) => { if (line) ops += `1 0 0 1 0 ${(boxH - size * (0.88 + idx * 1.2)).toFixed(2)} Tm ${font.encodeText(line).toString()} Tj\n`; });
+            ops += `ET Q`;
+            const apRef = doc.context.register(doc.context.stream(ops, { Type: PDFName.of("XObject"), Subtype: PDFName.of("Form"), BBox: [0, 0, boxW, boxH], Resources: { Font: { F1: font.ref } } }));
+            getOrCreateAnnots(p).push(doc.context.register(doc.context.obj({
+              Type: PDFName.of("Annot"), Subtype: PDFName.of("FreeText"), Rect: [rectX, rectBot, rectX + boxW, rectTop],
+              Border: [0, 0, 0], Contents: PDFHexString.fromText(ft.text),
+              DA: PDFString.of(`/Helv ${size} Tf ${cr.toFixed(3)} ${cg.toFixed(3)} ${cb.toFixed(3)} rg`),
+              AP: { N: apRef }, F: 4, T: PDFHexString.fromText("PDF by Selig"), SeligManaged: PDFName.of("Yes")
+            })));
+          }
+        }
+      }
+
+      const serializedSigs = [];
+      for (const s of signatures) {
+        const p = pages[s.page - 1]; if (!p || !s.bytes) continue;
+        const box = p.getCropBox ? p.getCropBox() : { x: 0, y: 0, ...p.getSize() };
+        const bx = box.x || 0, by = box.y || 0, pw = box.width, ph = box.height;
+        const img = s.mime === "image/png" ? await doc.embedPng(s.bytes) : await doc.embedJpg(s.bytes);
+        const drawW = pw * s.w, drawH = (img.height / img.width) * drawW, drawX = bx + s.x * pw, drawY = by + ph - (s.y * ph) - drawH;
+        if (flatten) {
+          p.drawImage(img, { x: drawX, y: drawY, width: drawW, height: drawH });
+        } else {
+          const apRef = doc.context.register(doc.context.stream(`q ${drawW.toFixed(2)} 0 0 ${drawH.toFixed(2)} 0 0 cm /Im0 Do Q`, {
+            Type: PDFName.of("XObject"), Subtype: PDFName.of("Form"), BBox: [0, 0, drawW, drawH], Resources: { XObject: { Im0: img.ref } }
+          }));
+          getOrCreateAnnots(p).push(doc.context.register(doc.context.obj({
+            Type: PDFName.of("Annot"), Subtype: PDFName.of("Stamp"), Rect: [drawX, drawY, drawX + drawW, drawY + drawH],
+            Border: [0, 0, 0], AP: { N: apRef }, F: 4, T: PDFHexString.fromText("PDF by Selig"), SeligManaged: PDFName.of("Yes")
+          })));
+          serializedSigs.push({ id: s.id, page: s.page, x: s.x, y: s.y, w: s.w, aspect: s.aspect, mime: s.mime || "image/png", b64: bytesToBase64(s.bytes) });
+        }
+      }
+
+      const normalizedHighlights = highlights.map(h => ({ ...h, color: normalizeHighlightColor(h.color) }));
+      for (const hl of normalizedHighlights) {
+        const page = pages[hl.page - 1]; if (!page || !hl.rects?.length) continue;
+        const { width, height } = page.getSize(), annots = getOrCreateAnnots(page), rgbArr = rgbaToPdfRgb(hl.color);
+        for (const r of hl.rects) {
+          const x1 = r.x * width, x2 = (r.x + r.w) * width, yTop = height - r.y * height, yBot = height - (r.y + r.h) * height;
+          annots.push(doc.context.register(doc.context.obj({
+            Type: PDFName.of("Annot"), Subtype: PDFName.of("Highlight"), Rect: [x1, yBot, x2, yTop],
+            QuadPoints: [x1, yTop, x2, yTop, x1, yBot, x2, yBot], C: rgbArr, CA: HL_OPACITY, ca: HL_OPACITY,
+            T: PDFHexString.fromText("PDF by Selig"), Contents: PDFHexString.fromText(hl.label || "Surlignage"), F: 4, SeligManaged: PDFName.of("Yes")
+          })));
+        }
+      }
+      for (const c of comments) {
+        const page = pages[c.page - 1]; if (!page || !c.rects?.length) continue;
+        const { width, height } = page.getSize(), r = c.rects[0];
+        const x = Math.min(width - 20, Math.max(4, (r.x + r.w) * width)), y = Math.min(height - 20, Math.max(4, height - r.y * height - 18));
+        getOrCreateAnnots(page).push(doc.context.register(doc.context.obj({
+          Type: PDFName.of("Annot"), Subtype: PDFName.of("Text"), Rect: [x, y, x + 18, y + 18], C: [0.96, 0.62, 0.04],
+          Name: PDFName.of("Comment"), T: PDFHexString.fromText("PDF by Selig"), Contents: PDFHexString.fromText(c.text || ""), F: 4, SeligManaged: PDFName.of("Yes")
+        })));
+      }
+
+      const storedFreeTexts = flatten ? [] : freeTexts, storedSigs = flatten ? [] : serializedSigs;
+      const hasSeligMeta = !!(normalizedHighlights.length || comments.length || customBookmarks.length || storedFreeTexts.length || storedSigs.length);
+      doc.catalog.delete(PDFName.of("SeligAnnotations"));
+      if (hasSeligMeta) {
+        const metaBytes = new TextEncoder().encode(JSON.stringify({ highlights: normalizedHighlights, comments, customBookmarks, freeTexts: storedFreeTexts, signatures: storedSigs }));
+        const metaRef = doc.context.register(doc.context.stream(metaBytes));
+        doc.catalog.set(PDFName.of("SeligData"), metaRef);
+      } else {
+        doc.catalog.delete(PDFName.of("SeligData"));
+      }
+
+      return { outBytes: await doc.save(), hasSeligMeta };
+    }
+
+    $("btnExport").onclick = () => {
+      if (!pdfBytes || !PDFDocument) return;
+      openNameModal(
+        "Enregistrer le PDF", `${baseName}_rempli`,
+        async (name, flatten) => {
+          try {
+            setStatus(flatten ? "Aplatissement et enregistrement..." : "Enregistrement (modifiable)...");
+            const { outBytes } = await buildExportPdfBytes(flatten);
+            const saved = await saveBytesWithPicker(outBytes, name);
+            if (saved) { hasUnsavedChanges = false; setStatus(`Enregistré (${flatten ? "aplati" : "modifiable"}) : ${saved}`); }
+            else setStatus("Enregistrement annulé");
+          } catch (err) { console.error(err); setStatus("Erreur lors de l'enregistrement du PDF"); }
+        },
+        async (flatten) => {
+          try {
+            setStatus(flatten ? "Aplatissement de l'original..." : "Mise à jour de l'original...");
+            const { outBytes, hasSeligMeta } = await buildExportPdfBytes(flatten);
+            if (await overwriteCurrentFile(outBytes)) {
+              pdfBytes = outBytes; docKey = `${baseName}_${pdfBytes.byteLength}`;
+              if (flatten) { signatures = []; selectedSigId = ""; freeTexts = []; selectedFtIds.clear(); freeTextMode = ""; ftMultiSelectMode = false; }
+              hasEmbeddedSelig = hasSeligMeta; hasUnsavedChanges = false; saveLocal(); setCursorMode();
+              pdfDoc = await pdfjsLib.getDocument({ data: pdfBytes.slice() }).promise;
+              await inspectFormFields(); await renderPage();
+              setStatus(`Original écrasé (${flatten ? "aplati" : "modifiable"}) : ${currentFileHandle?.name || baseName + ".pdf"}`);
+            }
+          } catch (err) { console.error(err); setStatus("Erreur lors de l'écrasement du PDF"); }
+        },
+        { showFlatten: true, defaultFlatten: false }
+      );
+    };
+
+    $("btnImg").onclick = () => {
+      const mime = $("imgFormat").value, a = document.createElement("a");
+      a.href = $("pdfCanvas").toDataURL(mime, 0.9); a.download = `${baseName}_p${pageNum}.${mime === "image/png" ? "png" : "jpg"}`; a.click();
+    };
+
+    bindFileTooltip($("btnMerge"), () => mergeQueue.length ? mergeQueue.map((f, i) => `${i + 1}. ${f.name}`).join("\n") : "");
+    $("mergeInput").onchange = (e) => { for (const f of (e.target.files || [])) mergeQueue.push(f); renderMerge(); e.target.value = ""; };
+    function renderMerge() {
+      const box = $("mergeList"); box.innerHTML = "";
+      mergeQueue.forEach((f, i) => {
+        const row = document.createElement("div"); row.className = "item";
+        const span = document.createElement("span"); span.className = "bookmark"; span.textContent = `${i + 1}. ${f.name}`;
+        bindFileTooltip(span, () => f.name);
+        const up = document.createElement("button"); up.textContent = "↑"; up.disabled = i === 0; up.onclick = () => { [mergeQueue[i-1], mergeQueue[i]] = [mergeQueue[i], mergeQueue[i-1]]; renderMerge(); };
+        const dn = document.createElement("button"); dn.textContent = "↓"; dn.disabled = i === mergeQueue.length - 1; dn.onclick = () => { [mergeQueue[i+1], mergeQueue[i]] = [mergeQueue[i], mergeQueue[i+1]]; renderMerge(); };
+        const rm = document.createElement("button"); rm.textContent = "×"; rm.onclick = () => { mergeQueue.splice(i, 1); renderMerge(); };
+        row.append(span, up, dn, rm); box.appendChild(row);
+      });
+      $("btnMerge").disabled = mergeQueue.length < 2;
+    }
+    $("btnMerge").onclick = () => openNameModal("Nom du PDF fusionné", "fusion_selig", async (rawName) => {
+      setStatus("Fusion...");
+      const out = await PDFDocument.create();
+      for (const f of mergeQueue) { const src = await PDFDocument.load(await f.arrayBuffer(), { ignoreEncryption: true }); (await out.copyPages(src, src.getPageIndices())).forEach(p => out.addPage(p)); }
+      const saved = await saveBytesWithPicker(await out.save(), rawName);
+      if (saved) setStatus(`Fusion enregistrée : ${saved}`);
+    });
+
+    const dz = $("dropZone");
+    dz.ondragover = (e) => { e.preventDefault(); dz.classList.add("dragover"); };
+    dz.ondragleave = () => dz.classList.remove("dragover");
+    dz.ondrop = async (e) => {
+      e.preventDefault(); dz.classList.remove("dragover");
+      const item = e.dataTransfer.items?.[0];
+      if (item && typeof item.getAsFileSystemHandle === "function") {
+        try {
+          const handle = await item.getAsFileSystemHandle();
+          if (handle && handle.kind === "file") return loadFile(await handle.getFile(), false, 1, handle);
+        } catch {}
+      }
+      loadFile(e.dataTransfer.files?.[0]);
+    };
+
+    // --- PWA : Service Worker sans cache + ouverture PDF par défaut (ChromeOS Flex) ---
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch((err) => console.warn("SW :", err));
+    }
+
+    if ("launchQueue" in window && typeof window.launchQueue.setConsumer === "function") {
+      window.launchQueue.setConsumer(async (launchParams) => {
+        if (!launchParams?.files?.length) return;
+        try {
+          const handle = launchParams.files[0];
+          const file = await handle.getFile();
+          await loadFile(file, false, 1, handle);
+        } catch (err) {
+          console.error("Ouverture via launchQueue :", err);
+          setStatus("Erreur lors de l'ouverture du PDF");
+        }
+      });
+    }
+  </script>
+</body>
+</html>
