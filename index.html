@@ -22,6 +22,7 @@
       font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
       background: radial-gradient(circle at top left, #132038 0%, var(--bg) 52%);
       color: var(--text); display: flex; flex-direction: column; overflow: hidden;
+      -webkit-user-select: none; user-select: none;
     }
     header {
       display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 9px 14px;
@@ -36,7 +37,9 @@
       background: var(--surface); color: var(--text); border: 1px solid var(--border);
       border-radius: 7px; padding: 6px 10px; font-size: 12.5px; outline: none; cursor: pointer; font-family: inherit;
     }
-    input[type="number"], input[type="search"], input[type="text"], input[type="password"], textarea { cursor: text; }
+    input[type="number"], input[type="search"], input[type="text"], input[type="password"], textarea {
+      cursor: text; -webkit-user-select: text; user-select: text;
+    }
     input[type="color"] { padding: 2px; width: 32px; height: 28px; border-radius: 6px; flex: none; }
     input[type="range"] { padding: 0; border: none; background: transparent; accent-color: var(--accent); }
     button:hover:not(:disabled), label.btn:hover, select:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--border-strong); }
@@ -260,7 +263,7 @@
     .anno-pop-item + .anno-pop-item { padding-top: 8px; border-top: 1px solid var(--border); }
     .anno-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
     .anno-pop-head-left { display: inline-flex; align-items: center; gap: 6px; }
-    .anno-pop-body { color: #f1f5f9; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+    .anno-pop-body { color: #f1f5f9; line-height: 1.45; white-space: pre-wrap; word-break: break-word; -webkit-user-select: text; user-select: text; }
     .anno-pop-actions { display: flex; gap: 6px; }
     .anno-pop-actions button { padding: 3px 8px; font-size: 11.5px; }
 
@@ -290,7 +293,7 @@
     .gemini-quote {
       padding: 8px 10px; border-radius: 8px; border-left: 3px solid #818cf8;
       background: rgba(15, 23, 42, 0.78); color: #cbd5e1; font-size: 12px; font-style: italic;
-      max-height: 76px; overflow-y: auto; line-height: 1.4;
+      max-height: 76px; overflow-y: auto; line-height: 1.4; -webkit-user-select: text; user-select: text;
     }
     .gemini-answer {
       width: 100%; min-height: 125px; max-height: 44vh; resize: vertical;
@@ -337,6 +340,11 @@
       <button id="zoomIn" disabled title="Zoomer">➕</button>
       <button id="btnFitPage" disabled title="Cadrer la page entière">⤢</button>
       <button id="btnFitWidth" disabled title="Ajuster à la largeur de l'écran">↔</button>
+    </div>
+
+    <div class="group">
+      <button id="btnRotateCCW" disabled title="Pivoter la page active de 90° sens antihoraire">↺</button>
+      <button id="btnRotateCW" disabled title="Pivoter la page active de 90° sens horaire">↻</button>
     </div>
 
     <div class="group">
@@ -696,11 +704,11 @@
     const annoPopover = $("annoPopover");
 
     let pdfjsLib = null, PDFDocument = null, PDFName = null, PDFString = null, PDFArray = null, PDFHexString = null;
-    let StandardFonts = null, rgb = null, JSZip = null;
+    let StandardFonts = null, rgb = null, degrees = null, JSZip = null;
     try {
       pdfjsLib = await import("https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.min.mjs");
       pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.worker.min.mjs";
-      ({ PDFDocument, PDFName, PDFString, PDFArray, PDFHexString, StandardFonts, rgb } = await import("https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm"));
+      ({ PDFDocument, PDFName, PDFString, PDFArray, PDFHexString, StandardFonts, rgb, degrees } = await import("https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm"));
       try {
         const jszipMod = await import("https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm");
         JSZip = jszipMod.default || jszipMod;
@@ -734,7 +742,7 @@
     let pageBarTimer = null, tooltipTouchTimer = null, pendingSelection = null;
 
     // Opacité du surlignage réduite de 20% (0.45 -> 0.36), appliquée rétroactivement
-    const HL_OPACITY = 0.25;
+    const HL_OPACITY = 0.36;
     const HL_COLORS = {
       yellow: `rgba(250,204,21,${HL_OPACITY})`,
       green:  `rgba(74,222,128,${HL_OPACITY})`,
@@ -753,6 +761,7 @@
 
     const DOC_BUTTON_IDS = [
       "prevPage","nextPage","pageInput","zoomOut","zoomSelect","zoomIn","btnFitPage","btnFitWidth",
+      "btnRotateCCW","btnRotateCW",
       "btnSearch","btnAddBm","btnExtract","splitDec","splitChunkSize","splitInc","btnSplit",
       "btnDeletePages","btnDeleteCurrent","btnCompress","btnImg","btnExport","btnClosePdf","btnPrint",
       "btnAddFreeText","btnAddCheck"
@@ -766,6 +775,72 @@
     const clampScale = (v) => Math.min(3.5, Math.max(0.3, Math.round(v * 100) / 100));
     const clampFtSize = (v) => Math.min(48, Math.max(6, Math.round(Number(v) || 12)));
     const clampNorm = (v) => Math.min(0.98, Math.max(0, v));
+
+    // --- Géométrie de rotation (0 / 90 / 180 / 270°) pour export PDF et bascule de page ---
+    function getPageRotation(page) {
+      const a = page.getRotation?.()?.angle || 0;
+      return ((a % 360) + 360) % 360;
+    }
+    function getDisplaySize(box, rot) {
+      return (rot === 90 || rot === 270) ? { dispW: box.height, dispH: box.width } : { dispW: box.width, dispH: box.height };
+    }
+    function normToPdfPoint(nx, ny, box, rot) {
+      const bx = box.x || 0, by = box.y || 0, bw = box.width, bh = box.height;
+      if (rot === 90)  return { x: bx + ny * bw, y: by + nx * bh };
+      if (rot === 180) return { x: bx + (1 - nx) * bw, y: by + ny * bh };
+      if (rot === 270) return { x: bx + (1 - ny) * bw, y: by + (1 - nx) * bh };
+      return { x: bx + nx * bw, y: by + bh - ny * bh };
+    }
+    function normRectToPdfRect(r, box, rot) {
+      const p1 = normToPdfPoint(r.x, r.y, box, rot), p2 = normToPdfPoint(r.x + r.w, r.y, box, rot);
+      const p3 = normToPdfPoint(r.x, r.y + r.h, box, rot), p4 = normToPdfPoint(r.x + r.w, r.y + r.h, box, rot);
+      const xs = [p1.x, p2.x, p3.x, p4.x], ys = [p1.y, p2.y, p3.y, p4.y];
+      return { rect: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], quads: [p1.x, p1.y, p2.x, p2.y, p3.x, p3.y, p4.x, p4.y] };
+    }
+    function wrapApForRotation(innerOps, boxW, boxH, rot) {
+      if (rot === 90)  return { ops: `q 0 1 -1 0 ${boxH.toFixed(2)} 0 cm\n${innerOps}\nQ`, bbox: [0, 0, boxH, boxW] };
+      if (rot === 180) return { ops: `q -1 0 0 -1 ${boxW.toFixed(2)} ${boxH.toFixed(2)} cm\n${innerOps}\nQ`, bbox: [0, 0, boxW, boxH] };
+      if (rot === 270) return { ops: `q 0 -1 1 0 0 ${boxW.toFixed(2)} cm\n${innerOps}\nQ`, bbox: [0, 0, boxH, boxW] };
+      return { ops: innerOps, bbox: [0, 0, boxW, boxH] };
+    }
+
+    async function rotateCurrentPage(delta) {
+      if (!pdfBytes || !pdfDoc || !PDFDocument || !degrees) return;
+      try {
+        window.getSelection()?.removeAllRanges();
+        hideSelectionActionBar(); hideAnnoPopover();
+        const doc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+        const p = doc.getPage(pageNum - 1);
+        const next = ((getPageRotation(p) + delta) % 360 + 360) % 360;
+        p.setRotation(degrees(next));
+        const newBytes = await doc.save();
+
+        const rotRect = (r) => delta > 0
+          ? { x: Math.max(0, Math.min(1, 1 - (r.y + r.h))), y: Math.max(0, Math.min(1, r.x)), w: r.h, h: r.w }
+          : { x: Math.max(0, Math.min(1, r.y)), y: Math.max(0, Math.min(1, 1 - (r.x + r.w))), w: r.h, h: r.w };
+        const rotPoint = (pt) => delta > 0
+          ? { x: clampNorm(1 - pt.y), y: clampNorm(pt.x) }
+          : { x: clampNorm(pt.y), y: clampNorm(1 - pt.x) };
+
+        highlights = highlights.map(h => h.page === pageNum ? { ...h, rects: h.rects.map(rotRect) } : h);
+        comments = comments.map(c => c.page === pageNum ? { ...c, rects: c.rects.map(rotRect) } : c);
+        freeTexts = freeTexts.map(f => f.page === pageNum ? { ...f, ...rotPoint(f) } : f);
+        signatures = signatures.map(s => {
+          if (s.page !== pageNum) return s;
+          const pt = rotPoint(s);
+          return { ...s, x: Math.min(Math.max(0, 1 - s.w), pt.x), y: pt.y };
+        });
+
+        pdfBytes = newBytes;
+        pdfDoc = await pdfjsLib.getDocument({ data: pdfBytes.slice() }).promise;
+        markDirty(); saveLocal();
+        await renderPage(); showPageBar();
+        setStatus(`Page ${pageNum} pivotée (${next}°) — pense à sauver`);
+      } catch (err) {
+        console.error(err);
+        setStatus("Impossible de pivoter cette page");
+      }
+    }
 
     // --- Configuration clé API Gemini en localStorage ---
     const getGeminiApiKey = () => (localStorage.getItem(GEMINI_KEY_STORAGE) || "").trim();
@@ -1628,6 +1703,8 @@
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") { e.preventDefault(); $("btnDrawer").click(); return; }
       if (e.key === "Escape") {
         hideAnnoPopover();
+        window.getSelection()?.removeAllRanges();
+        hideSelectionActionBar();
         if ($("geminiModal").classList.contains("open")) { closeGeminiModal(); return; }
         if (sigMode) { sigMode = false; setCursorMode(); }
         if (selectedSigId) { selectedSigId = ""; renderSignatures(); }
@@ -1830,7 +1907,7 @@
       if (outputScale !== 1) renderCtx.transform = [outputScale, 0, 0, outputScale, 0, 0];
       await page.render(renderCtx).promise;
 
-      // Construction rapide du calque texte en 2 passes (évite le ralentissement par reflow)
+      // Construction rapide du calque texte en 2 passes (évite les ralentissements par reflow)
       const tl = $("textLayer"); tl.innerHTML = ""; pageSpanMap = [];
       const textContent = await page.getTextContent(), styles = textContent.styles || {};
       const frag = document.createDocumentFragment(), toScale = [];
@@ -1856,6 +1933,7 @@
       }
 
       renderSearchHighlights(); renderAnnotations(); renderFormOverlay(vp); renderFreeTexts(); renderSignatures(); updateFreeTextBar(); renderCommentList();
+      window.getSelection()?.removeAllRanges();
     }
 
     async function fitPageToViewport() {
@@ -2145,12 +2223,14 @@
 
     $("btnCancelSelection").onclick = () => { window.getSelection()?.removeAllRanges(); hideSelectionActionBar(); };
 
-    // --- Navigation & contrôles principaux ---
+    // --- Navigation, zoom & rotation ---
     $("zoomOut").onclick = () => { scale = clampScale(scale - 0.25); renderPage(); };
     $("zoomIn").onclick = () => { scale = clampScale(scale + 0.25); renderPage(); };
     $("zoomSelect").onchange = (e) => { scale = clampScale(Number(e.target.value)); renderPage(); };
     $("btnFitPage").onclick = fitPageToViewport;
     $("btnFitWidth").onclick = fitPageToWidth;
+    $("btnRotateCCW").onclick = () => rotateCurrentPage(-90);
+    $("btnRotateCW").onclick = () => rotateCurrentPage(90);
 
     $("btnOpenPdf").onclick = async () => {
       if (window.showOpenFilePicker) {
@@ -2173,6 +2253,12 @@
       setStatus(sigMode ? "Clique sur la page pour poser la signature" : "Mode pose signature annulé");
     };
 
+    $("dropZone").addEventListener("mousedown", (e) => {
+      if (e.target === $("dropZone")) { window.getSelection()?.removeAllRanges(); hideSelectionActionBar(); hideAnnoPopover(); }
+    });
+
+    let pwDownX = 0, pwDownY = 0;
+    $("pageWrap").addEventListener("pointerdown", (e) => { pwDownX = e.clientX; pwDownY = e.clientY; });
     $("pageWrap").onclick = (e) => {
       showPageBar(); if (!pdfDoc) return;
       if (sigMode && pendingSig) {
@@ -2198,8 +2284,12 @@
         return setStatus(isCheck ? "Croix posée — clique une autre case ou Terminer" : "Saisis ton texte (glisse ✥ pour ajuster)");
       }
       if (selectedFtIds.size && !(e.ctrlKey || e.metaKey)) { pruneEmptyFreeTexts(); selectedFtIds.clear(); ftMultiSelectMode = false; renderFreeTexts(); updateFreeTextBar(); }
+      const moved = Math.hypot(e.clientX - pwDownX, e.clientY - pwDownY) > 4;
       const sel = window.getSelection();
-      if (sel && !sel.isCollapsed && sel.toString().trim()) return;
+      if (sel && !sel.isCollapsed && sel.toString().trim()) {
+        if (!moved) { sel.removeAllRanges(); hideSelectionActionBar(); }
+        else return;
+      }
       inspectAnnotationsAtPoint(e.clientX, e.clientY);
     };
 
@@ -2374,7 +2464,7 @@
       if (saved) setStatus(`Compressé : ${saved}`);
     };
 
-    // --- Export PDF : modifiable (défaut) ou aplati définitivement ---
+    // --- Export PDF : modifiable (défaut) ou aplati définitivement, compatible pages pivotées ---
     async function buildExportPdfBytes(flatten) {
       pruneEmptyFreeTexts();
       const doc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
@@ -2408,7 +2498,6 @@
               if (dict.get(PDFName.of("SeligManaged"))) {
                 existing.remove(i);
               } else if (dict.get(PDFName.of("Subtype")) === PDFName.of("Highlight")) {
-                // Rétroactif : abaisse aussi l'opacité des surlignages natifs déjà présents
                 dict.set(PDFName.of("CA"), doc.context.obj(HL_OPACITY));
                 dict.set(PDFName.of("ca"), doc.context.obj(HL_OPACITY));
               }
@@ -2422,23 +2511,29 @@
         for (const ft of freeTexts) {
           const p = pages[ft.page - 1]; if (!p || !ft.text) continue;
           const box = p.getCropBox ? p.getCropBox() : { x: 0, y: 0, ...p.getSize() };
-          const bx = box.x || 0, by = box.y || 0, pw = box.width, ph = box.height;
+          const rot = getPageRotation(p), { dispW, dispH } = getDisplaySize(box, rot);
           const font = ft.bold ? fontBold : fontRegular, size = clampFtSize(ft.size), [cr, cg, cb] = hexToRgbArray(ft.color);
           const sanitizedLines = String(ft.text).replace(/\r\n/g, "\n").split("\n").map(l => sanitizeForWinAnsi(l, font));
 
           if (flatten) {
-            const color = rgb(cr, cg, cb), x = bx + ft.x * pw;
-            sanitizedLines.forEach((line, idx) => { if (line) p.drawText(line, { x, y: by + ph - (ft.y * ph) - size * (0.88 + idx * 1.2), size, font, color }); });
+            const color = rgb(cr, cg, cb);
+            sanitizedLines.forEach((line, idx) => {
+              if (!line) return;
+              const ny = ft.y + (size * (0.88 + idx * 1.2)) / Math.max(1, dispH);
+              const pt = normToPdfPoint(ft.x, ny, box, rot);
+              p.drawText(line, { x: pt.x, y: pt.y, size, font, color, rotate: degrees ? degrees(rot) : undefined });
+            });
           } else {
             let maxW = 20; for (const l of sanitizedLines) if (l) maxW = Math.max(maxW, font.widthOfTextAtSize(l, size));
             const boxW = maxW + 6, boxH = Math.max(size * 1.35, sanitizedLines.length * size * 1.2 + 4);
-            const rectX = bx + ft.x * pw, rectTop = by + ph - ft.y * ph, rectBot = rectTop - boxH;
-            let ops = `q BT /F1 ${size} Tf ${cr.toFixed(3)} ${cg.toFixed(3)} ${cb.toFixed(3)} rg\n`;
-            sanitizedLines.forEach((line, idx) => { if (line) ops += `1 0 0 1 0 ${(boxH - size * (0.88 + idx * 1.2)).toFixed(2)} Tm ${font.encodeText(line).toString()} Tj\n`; });
-            ops += `ET Q`;
-            const apRef = doc.context.register(doc.context.stream(ops, { Type: PDFName.of("XObject"), Subtype: PDFName.of("Form"), BBox: [0, 0, boxW, boxH], Resources: { Font: { F1: font.ref } } }));
+            let innerOps = `q BT /F1 ${size} Tf ${cr.toFixed(3)} ${cg.toFixed(3)} ${cb.toFixed(3)} rg\n`;
+            sanitizedLines.forEach((line, idx) => { if (line) innerOps += `1 0 0 1 0 ${(boxH - size * (0.88 + idx * 1.2)).toFixed(2)} Tm ${font.encodeText(line).toString()} Tj\n`; });
+            innerOps += `ET Q`;
+            const { ops, bbox } = wrapApForRotation(innerOps, boxW, boxH, rot);
+            const { rect } = normRectToPdfRect({ x: ft.x, y: ft.y, w: boxW / Math.max(1, dispW), h: boxH / Math.max(1, dispH) }, box, rot);
+            const apRef = doc.context.register(doc.context.stream(ops, { Type: PDFName.of("XObject"), Subtype: PDFName.of("Form"), BBox: bbox, Resources: { Font: { F1: font.ref } } }));
             getOrCreateAnnots(p).push(doc.context.register(doc.context.obj({
-              Type: PDFName.of("Annot"), Subtype: PDFName.of("FreeText"), Rect: [rectX, rectBot, rectX + boxW, rectTop],
+              Type: PDFName.of("Annot"), Subtype: PDFName.of("FreeText"), Rect: rect,
               Border: [0, 0, 0], Contents: PDFHexString.fromText(ft.text),
               DA: PDFString.of(`/Helv ${size} Tf ${cr.toFixed(3)} ${cg.toFixed(3)} ${cb.toFixed(3)} rg`),
               AP: { N: apRef }, F: 4, T: PDFHexString.fromText("PDF by Selig"), SeligManaged: PDFName.of("Yes")
@@ -2451,17 +2546,21 @@
       for (const s of signatures) {
         const p = pages[s.page - 1]; if (!p || !s.bytes) continue;
         const box = p.getCropBox ? p.getCropBox() : { x: 0, y: 0, ...p.getSize() };
-        const bx = box.x || 0, by = box.y || 0, pw = box.width, ph = box.height;
+        const rot = getPageRotation(p), { dispW, dispH } = getDisplaySize(box, rot);
         const img = s.mime === "image/png" ? await doc.embedPng(s.bytes) : await doc.embedJpg(s.bytes);
-        const drawW = pw * s.w, drawH = (img.height / img.width) * drawW, drawX = bx + s.x * pw, drawY = by + ph - (s.y * ph) - drawH;
+        const drawW = dispW * s.w, drawH = (img.height / img.width) * drawW, hNorm = drawH / Math.max(1, dispH);
         if (flatten) {
-          p.drawImage(img, { x: drawX, y: drawY, width: drawW, height: drawH });
+          const bl = normToPdfPoint(s.x, s.y + hNorm, box, rot);
+          p.drawImage(img, { x: bl.x, y: bl.y, width: drawW, height: drawH, rotate: degrees ? degrees(rot) : undefined });
         } else {
-          const apRef = doc.context.register(doc.context.stream(`q ${drawW.toFixed(2)} 0 0 ${drawH.toFixed(2)} 0 0 cm /Im0 Do Q`, {
-            Type: PDFName.of("XObject"), Subtype: PDFName.of("Form"), BBox: [0, 0, drawW, drawH], Resources: { XObject: { Im0: img.ref } }
+          const innerOps = `q ${drawW.toFixed(2)} 0 0 ${drawH.toFixed(2)} 0 0 cm /Im0 Do Q`;
+          const { ops, bbox } = wrapApForRotation(innerOps, drawW, drawH, rot);
+          const { rect } = normRectToPdfRect({ x: s.x, y: s.y, w: s.w, h: hNorm }, box, rot);
+          const apRef = doc.context.register(doc.context.stream(ops, {
+            Type: PDFName.of("XObject"), Subtype: PDFName.of("Form"), BBox: bbox, Resources: { XObject: { Im0: img.ref } }
           }));
           getOrCreateAnnots(p).push(doc.context.register(doc.context.obj({
-            Type: PDFName.of("Annot"), Subtype: PDFName.of("Stamp"), Rect: [drawX, drawY, drawX + drawW, drawY + drawH],
+            Type: PDFName.of("Annot"), Subtype: PDFName.of("Stamp"), Rect: rect,
             Border: [0, 0, 0], AP: { N: apRef }, F: 4, T: PDFHexString.fromText("PDF by Selig"), SeligManaged: PDFName.of("Yes")
           })));
           serializedSigs.push({ id: s.id, page: s.page, x: s.x, y: s.y, w: s.w, aspect: s.aspect, mime: s.mime || "image/png", b64: bytesToBase64(s.bytes) });
@@ -2471,20 +2570,24 @@
       const normalizedHighlights = highlights.map(h => ({ ...h, color: normalizeHighlightColor(h.color) }));
       for (const hl of normalizedHighlights) {
         const page = pages[hl.page - 1]; if (!page || !hl.rects?.length) continue;
-        const { width, height } = page.getSize(), annots = getOrCreateAnnots(page), rgbArr = rgbaToPdfRgb(hl.color);
+        const box = page.getCropBox ? page.getCropBox() : { x: 0, y: 0, ...page.getSize() };
+        const rot = getPageRotation(page), annots = getOrCreateAnnots(page), rgbArr = rgbaToPdfRgb(hl.color);
         for (const r of hl.rects) {
-          const x1 = r.x * width, x2 = (r.x + r.w) * width, yTop = height - r.y * height, yBot = height - (r.y + r.h) * height;
+          const { rect, quads } = normRectToPdfRect(r, box, rot);
           annots.push(doc.context.register(doc.context.obj({
-            Type: PDFName.of("Annot"), Subtype: PDFName.of("Highlight"), Rect: [x1, yBot, x2, yTop],
-            QuadPoints: [x1, yTop, x2, yTop, x1, yBot, x2, yBot], C: rgbArr, CA: HL_OPACITY, ca: HL_OPACITY,
+            Type: PDFName.of("Annot"), Subtype: PDFName.of("Highlight"), Rect: rect,
+            QuadPoints: quads, C: rgbArr, CA: HL_OPACITY, ca: HL_OPACITY,
             T: PDFHexString.fromText("PDF by Selig"), Contents: PDFHexString.fromText(hl.label || "Surlignage"), F: 4, SeligManaged: PDFName.of("Yes")
           })));
         }
       }
       for (const c of comments) {
         const page = pages[c.page - 1]; if (!page || !c.rects?.length) continue;
-        const { width, height } = page.getSize(), r = c.rects[0];
-        const x = Math.min(width - 20, Math.max(4, (r.x + r.w) * width)), y = Math.min(height - 20, Math.max(4, height - r.y * height - 18));
+        const box = page.getCropBox ? page.getCropBox() : { x: 0, y: 0, ...page.getSize() };
+        const rot = getPageRotation(page), r = c.rects[0], pt = normToPdfPoint(r.x + r.w, r.y, box, rot);
+        const bx = box.x || 0, by = box.y || 0;
+        const x = Math.min(bx + box.width - 20, Math.max(bx + 4, pt.x));
+        const y = Math.min(by + box.height - 20, Math.max(by + 4, pt.y - 18));
         getOrCreateAnnots(page).push(doc.context.register(doc.context.obj({
           Type: PDFName.of("Annot"), Subtype: PDFName.of("Text"), Rect: [x, y, x + 18, y + 18], C: [0.96, 0.62, 0.04],
           Name: PDFName.of("Comment"), T: PDFHexString.fromText("PDF by Selig"), Contents: PDFHexString.fromText(c.text || ""), F: 4, SeligManaged: PDFName.of("Yes")
