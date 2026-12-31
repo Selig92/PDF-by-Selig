@@ -51,7 +51,7 @@
     button.danger { color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); background: rgba(239, 68, 68, 0.12); }
     button.danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.24); border-color: rgba(239, 68, 68, 0.55); }
     button.gemini-btn {
-      display: inline-flex; align-items: center; gap: 6px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
       background: linear-gradient(135deg, rgba(59, 130, 246, 0.22), rgba(168, 85, 247, 0.26));
       border-color: rgba(129, 140, 248, 0.55); color: #e0e7ff; font-weight: 600;
     }
@@ -254,7 +254,7 @@
     .ft-bar button.align-btn svg { width: 15px; height: 15px; display: block; }
 
     .anno-popover {
-      position: fixed; z-index: 68; display: none; flex-direction: column; gap: 8px; min-width: 210px; max-width: 320px; padding: 10px 12px;
+      position: fixed; z-index: 68; display: none; flex-direction: column; gap: 8px; min-width: 210px; max-width: 340px; padding: 10px 12px;
       background: rgba(15, 23, 42, 0.98); color: #f8fafc; border: 1px solid var(--border-strong); border-radius: 10px;
       box-shadow: 0 16px 38px rgba(0, 0, 0, 0.55); font-size: 12.5px;
     }
@@ -263,7 +263,7 @@
     .anno-pop-item + .anno-pop-item { padding-top: 8px; border-top: 1px solid var(--border); }
     .anno-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
     .anno-pop-head-left { display: inline-flex; align-items: center; gap: 6px; }
-    .anno-pop-body { color: #f1f5f9; line-height: 1.45; white-space: pre-wrap; word-break: break-word; -webkit-user-select: text; user-select: text; }
+    .anno-pop-body { color: #f1f5f9; line-height: 1.45; max-height: 45vh; overflow-y: auto; white-space: pre-wrap; word-break: break-word; -webkit-user-select: text; user-select: text; }
     .anno-pop-actions { display: flex; gap: 6px; }
     .anno-pop-actions button { padding: 3px 8px; font-size: 11.5px; }
 
@@ -277,6 +277,7 @@
     .modal-backdrop { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.72); display: none; align-items: center; justify-content: center; z-index: 80; }
     .modal-backdrop.open { display: flex; }
     .modal { width: min(500px, 94vw); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .modal.gemini-modal { width: min(640px, 94vw); }
     .modal h3 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 8px; }
     .modal p { margin: 0; font-size: 13px; color: #cbd5e1; line-height: 1.45; }
     .modal textarea { width: 100%; min-height: 90px; resize: vertical; }
@@ -290,21 +291,40 @@
     .modal-check strong { display: block; font-size: 12.5px; color: #f8fafc; font-weight: 600; }
     .modal-check small { display: block; margin-top: 3px; font-size: 11.5px; color: var(--muted); line-height: 1.38; }
 
+    .gemini-head-controls { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .gemini-mode-switch {
+      display: inline-flex; align-items: center; padding: 2px; border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9); border: 1px solid var(--border-strong); gap: 2px;
+    }
+    .gemini-mode-btn {
+      border: none; background: transparent; color: var(--muted); border-radius: 999px;
+      padding: 4px 11px; font-size: 12px; font-weight: 600; transition: background .15s, color .15s;
+    }
+    .gemini-mode-btn:hover:not(:disabled) { background: var(--surface-hover); color: var(--text); }
+    .gemini-mode-btn.active {
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.35), rgba(168, 85, 247, 0.38));
+      color: #eef2ff; box-shadow: inset 0 0 0 1px rgba(165, 180, 252, 0.55);
+    }
     .gemini-quote {
       padding: 8px 10px; border-radius: 8px; border-left: 3px solid #818cf8;
       background: rgba(15, 23, 42, 0.78); color: #cbd5e1; font-size: 12px; font-style: italic;
-      max-height: 76px; overflow-y: auto; line-height: 1.4; -webkit-user-select: text; user-select: text;
+      max-height: 82px; overflow-y: auto; line-height: 1.4; -webkit-user-select: text; user-select: text;
     }
     .gemini-answer {
-      width: 100%; min-height: 125px; max-height: 44vh; resize: vertical;
+      width: 100%; min-height: 145px; max-height: 55vh; resize: vertical;
       padding: 11px 12px; border-radius: 9px; line-height: 1.55; font-size: 13px;
       background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(129, 140, 248, 0.35); color: #f8fafc;
+      transition: min-height .18s ease;
     }
+    .gemini-answer.detailed { min-height: 240px; }
     .gemini-status { font-size: 12px; color: #a5b4fc; display: flex; align-items: center; gap: 8px; }
     .gemini-status.error { color: #fca5a5; }
     .gemini-dot-ok { color: #4ade80; }
     .gemini-dot-off { color: var(--muted); }
     .gemini-setup-box { display: none; flex-direction: column; gap: 8px; padding: 10px; border-radius: 9px; background: rgba(15, 23, 42, 0.8); border: 1px solid var(--border-strong); }
+    .gemini-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .gemini-actions > * { flex: 1 1 auto; }
+    .gemini-actions .no-grow { flex: 0 0 auto; }
 
     @media print {
       header, .drawer-wrap, aside, .tooltip, .empty-state, .modal-backdrop, .textLayer, .page-bar, .field-box, .search-layer, .sel-action-bar, .ft-bar, .anno-popover, .ft-controls, .sig-resize { display: none !important; }
@@ -459,6 +479,12 @@
               </select>
             </div>
             <div class="row">
+              <select id="geminiDefaultModeSelect" title="Mode d'explication à l'ouverture de la fenêtre Gemini">
+                <option value="short" selected>Par défaut : Court (rapide)</option>
+                <option value="detailed">Par défaut : Détaillé (approfondi)</option>
+              </select>
+            </div>
+            <div class="row">
               <button id="btnSaveGeminiKey" class="primary" type="button">🔑 Enregistrer</button>
               <button id="btnClearGeminiKey" class="danger" type="button" title="Effacer la clé enregistrée sur cet appareil">Effacer</button>
             </div>
@@ -576,7 +602,7 @@
     <button class="color-dot" type="button" data-hl-color="rgba(244,114,182,0.36)" title="Surligner en rose" style="background:#f472b6;"></button>
     <span class="sep"></span>
     <button id="btnSelComment" class="primary" type="button">💬 Commenter</button>
-    <button id="btnSelGemini" class="gemini-btn" type="button" title="Demander une définition ou explication simple à Gemini">
+    <button id="btnSelGemini" class="gemini-btn" type="button" title="Demander une définition ou explication à Gemini">
       <svg class="gemini-star" viewBox="0 0 24 24" aria-hidden="true">
         <defs><linearGradient id="gemGradBtn" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="55%" stop-color="#818cf8"/><stop offset="100%" stop-color="#e879f9"/></linearGradient></defs>
         <path fill="url(#gemGradBtn)" d="M12 1.5C12.8 7.5 16.5 11.2 22.5 12C16.5 12.8 12.8 16.5 12 22.5C11.2 16.5 7.5 12.8 1.5 12C7.5 11.2 11.2 7.5 12 1.5Z"/>
@@ -653,8 +679,8 @@
   </div>
 
   <div id="geminiModal" class="modal-backdrop">
-    <div class="modal">
-      <div class="card-head">
+    <div class="modal gemini-modal">
+      <div class="card-head" style="flex-wrap:wrap;gap:8px;">
         <h3>
           <svg class="gemini-star" viewBox="0 0 24 24" aria-hidden="true">
             <defs><linearGradient id="gemGradTitle" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="55%" stop-color="#818cf8"/><stop offset="100%" stop-color="#e879f9"/></linearGradient></defs>
@@ -662,7 +688,13 @@
           </svg>
           <span id="geminiModalTitle">Explication Gemini</span>
         </h3>
-        <button id="btnCloseGeminiTop" type="button" style="padding:2px 8px;">×</button>
+        <div class="gemini-head-controls">
+          <div class="gemini-mode-switch" role="group" aria-label="Niveau de détail">
+            <button type="button" class="gemini-mode-btn active" data-mode="short">Court</button>
+            <button type="button" class="gemini-mode-btn" data-mode="detailed">Détaillé</button>
+          </div>
+          <button id="btnCloseGeminiTop" type="button" style="padding:2px 8px;">×</button>
+        </div>
       </div>
 
       <div id="geminiModalQuote" class="gemini-quote"></div>
@@ -678,9 +710,10 @@
       <div id="geminiStatusText" class="gemini-status"></div>
       <textarea id="geminiAnswerInput" class="gemini-answer" placeholder="L'explication apparaîtra ici..." style="display:none;"></textarea>
 
-      <div class="row">
-        <button id="btnGeminiRetry" type="button" title="Demander une nouvelle formulation" style="flex:none;display:none;">🔄</button>
-        <button id="btnGeminiCopy" type="button" style="flex:none;display:none;">📋 Copier</button>
+      <div class="gemini-actions">
+        <button id="btnGeminiRetry" type="button" class="no-grow" title="Demander une nouvelle formulation" style="display:none;">🔄</button>
+        <button id="btnGeminiDeepen" type="button" class="gemini-btn no-grow" title="Obtenir une explication complète et structurée" style="display:none;">➕ Approfondir</button>
+        <button id="btnGeminiCopy" type="button" class="no-grow" style="display:none;">📋 Copier</button>
         <button id="btnCloseGeminiModal" type="button">Fermer</button>
         <button id="btnGeminiToComment" class="primary" type="button" style="display:none;">💬 Enregistrer en commentaire</button>
       </div>
@@ -736,7 +769,8 @@
     let insertedBytes = null, insertSourceBytes = null, insertSourceName = "";
     let modalAction = null, modalOverwriteAction = null;
     let commentModalAction = null, commentModalDelete = null;
-    let geminiRequestPayload = null, geminiAbortCtrl = null;
+    let geminiRequestPayload = null, geminiAbortCtrl = null, geminiActiveMode = "short";
+    let geminiCache = { short: null, detailed: null };
     const mergeQueue = [];
 
     let searchQuery = "", searchMatches = [], currentMatchIdx = -1, pageSpanMap = [];
@@ -758,6 +792,7 @@
 
     const GEMINI_KEY_STORAGE = "selig_gemini_api_key";
     const GEMINI_MODEL_STORAGE = "selig_gemini_model";
+    const GEMINI_MODE_STORAGE = "selig_gemini_mode";
     const GEMINI_DEFAULT_MODEL = "gemini-3.5-flash-lite";
     const GEMINI_FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-helium", "gemini-4-hydrogen", "gemini-3.8-flash"];
     const GEMINI_RETIRED_MODELS = new Set(["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-1.5-flash"]);
@@ -845,8 +880,9 @@
       }
     }
 
-    // --- Configuration clé API Gemini en localStorage ---
+    // --- Configuration clé API, modèle et mode Gemini en localStorage ---
     const getGeminiApiKey = () => (localStorage.getItem(GEMINI_KEY_STORAGE) || "").trim();
+    const getGeminiDefaultMode = () => localStorage.getItem(GEMINI_MODE_STORAGE) === "detailed" ? "detailed" : "short";
     function getGeminiModel() {
       const saved = (localStorage.getItem(GEMINI_MODEL_STORAGE) || "").trim();
       if (!saved || GEMINI_RETIRED_MODELS.has(saved)) {
@@ -857,13 +893,14 @@
     }
 
     function syncGeminiKeyUI() {
-      const key = getGeminiApiKey(), model = getGeminiModel();
+      const key = getGeminiApiKey(), model = getGeminiModel(), defMode = getGeminiDefaultMode();
       $("geminiApiKeyInput").value = key;
       const sel = $("geminiModelSelect");
       if (![...sel.options].some(o => o.value === model)) {
         const opt = document.createElement("option"); opt.value = model; opt.textContent = model; sel.appendChild(opt);
       }
       sel.value = model;
+      $("geminiDefaultModeSelect").value = defMode;
       const badge = $("geminiKeyBadge");
       badge.textContent = key ? "● Active (locale)" : "Non configurée";
       badge.className = key ? "hint gemini-dot-ok" : "hint gemini-dot-off";
@@ -872,6 +909,11 @@
 
     $("btnToggleGeminiKey").onclick = () => { const inp = $("geminiApiKeyInput"); inp.type = inp.type === "password" ? "text" : "password"; };
     $("geminiModelSelect").onchange = (e) => { localStorage.setItem(GEMINI_MODEL_STORAGE, e.target.value); setStatus(`Modèle Gemini : ${e.target.value}`); };
+    $("geminiDefaultModeSelect").onchange = (e) => {
+      const m = e.target.value === "detailed" ? "detailed" : "short";
+      localStorage.setItem(GEMINI_MODE_STORAGE, m);
+      setStatus(`Mode Gemini par défaut : ${m === "detailed" ? "Détaillé" : "Court"}`);
+    };
     $("btnSaveGeminiKey").onclick = () => {
       const val = $("geminiApiKeyInput").value.trim();
       if (!val) { localStorage.removeItem(GEMINI_KEY_STORAGE); syncGeminiKeyUI(); return setStatus("Clé Gemini effacée"); }
@@ -1575,34 +1617,63 @@
     $("deleteCommentModal").onclick = () => { const del = commentModalDelete; closeCommentModal(); if (del) del(); };
     $("commentModalInput").addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") $("saveCommentModal").click(); if (e.key === "Escape") closeCommentModal(); });
 
-    // --- Intégration Gemini : extraction du contexte + détection auto de modèle + sauvegarde en commentaire ---
+    // --- Intégration Gemini : mode Court / Détaillé + Approfondir + cache par passage ---
     function extractSelectionContext(sel, selectedText) {
-      const fullPageText = pageSpanMap.map(s => s.span.textContent || "").join(" ").replace(/\s+/g, " ").trim();
-      const windowChars = 360;
+      const rawPageText = pageSpanMap.map(s => s.span.textContent || "").join(" ");
+      const windowChars = 1200;
       if (sel && sel.rangeCount > 0) {
         const startNode = sel.getRangeAt(0).startContainer;
         const startEl = startNode.nodeType === 1 ? startNode : startNode.parentElement;
         const ftContent = startEl?.closest?.(".ft-content");
         if (ftContent) {
           const ftText = (ftContent.innerText || "").replace(/\s+/g, " ").trim();
-          return (ftText + (fullPageText ? `\nExtrait de la page : ${fullPageText.slice(0, 400)}` : "")).trim();
+          const pageExcerpt = rawPageText.replace(/\s+/g, " ").trim().slice(0, 700);
+          return (ftText + (pageExcerpt ? `\nExtrait de la page : ${pageExcerpt}` : "")).trim();
         }
         const spanEl = startEl?.closest?.("#textLayer span");
         if (spanEl && pageSpanMap.length) {
           const idx = pageSpanMap.findIndex(entry => entry.span === spanEl);
           if (idx !== -1) {
             const center = pageSpanMap[idx].start;
-            return fullPageText.slice(Math.max(0, center - windowChars), Math.min(fullPageText.length, center + selectedText.length + windowChars)).trim();
+            return rawPageText
+              .slice(Math.max(0, center - windowChars), Math.min(rawPageText.length, center + selectedText.length + windowChars))
+              .replace(/\s+/g, " ").trim();
           }
         }
       }
-      if (fullPageText && selectedText) {
+      if (rawPageText && selectedText) {
+        const cleanPage = rawPageText.replace(/\s+/g, " ").trim();
         const cleanSel = selectedText.replace(/\s+/g, " ").trim();
-        const pos = fullPageText.toLowerCase().indexOf(cleanSel.toLowerCase());
-        if (pos !== -1) return fullPageText.slice(Math.max(0, pos - windowChars), Math.min(fullPageText.length, pos + cleanSel.length + windowChars)).trim();
-        return fullPageText.slice(0, 700).trim();
+        const pos = cleanPage.toLowerCase().indexOf(cleanSel.toLowerCase());
+        if (pos !== -1) {
+          return cleanPage.slice(Math.max(0, pos - windowChars), Math.min(cleanPage.length, pos + cleanSel.length + windowChars)).trim();
+        }
+        return cleanPage.slice(0, 1400).trim();
       }
       return "";
+    }
+
+    function buildGeminiPrompts(payload, mode) {
+      const isDetailed = mode === "detailed";
+      const systemText = isDetailed
+        ? [
+            "Tu es un assistant pédagogique expert qui aide un lecteur à comprendre en profondeur un document PDF.",
+            "Explique le passage sélectionné en français de manière claire, rigoureuse et détaillée, tout en restant accessible à un novice.",
+            "Structure ta réponse en paragraphes courts séparés par une ligne vide, en texte brut lisible (aucun titre Markdown #, aucun gras **, aucune formule d'introduction comme 'Voici...').",
+            "Couvre dans cet ordre : 1) définition ou reformulation précise du passage, 2) sens exact dans le contexte du document, 3) notions sous-jacentes, nuances ou exemple concret pour bien comprendre.",
+            "Si le passage contient un terme technique, historique, classique ou traduit, précise son sens d'origine ou ses nuances utiles."
+          ].join("\n")
+        : [
+            "Tu es un assistant pédagogique concis qui aide un lecteur à comprendre rapidement un document PDF.",
+            "Explique ou définis en français le passage sélectionné de manière claire, juste et accessible pour un novice.",
+            "Règles strictes : réponds en 2 à 4 phrases courtes maximum, en texte brut lisible (aucun titre Markdown #, aucun gras **, aucune formule d'introduction comme 'Voici...').",
+            "Appuie-toi sur le contexte fourni pour choisir le bon sens du terme ou de la phrase."
+          ].join("\n");
+
+      const userParts = [];
+      if (payload.context) userParts.push(`Contexte autour du passage (page ${payload.page}) :\n"""\n${payload.context}\n"""`);
+      userParts.push(`Passage sélectionné à expliquer :\n"""\n${payload.text}\n"""`);
+      return { systemText, userText: userParts.join("\n\n") };
     }
 
     async function discoverGeminiModels(apiKey, signal) {
@@ -1628,37 +1699,79 @@
       } catch { return []; }
     }
 
-    function closeGeminiModal() {
-      if (geminiAbortCtrl) { geminiAbortCtrl.abort(); geminiAbortCtrl = null; }
-      $("geminiModal").classList.remove("open"); geminiRequestPayload = null;
+    function syncGeminiModeUI(mode) {
+      document.querySelectorAll(".gemini-mode-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.mode === mode);
+      });
+      $("geminiAnswerInput").classList.toggle("detailed", mode === "detailed");
     }
 
-    async function fetchGeminiExplanation(payload) {
+    function renderGeminiSuccess(entry, mode, fromCache = false) {
+      const labelMode = mode === "detailed" ? "Détaillé" : "Court";
+      const suffix = fromCache ? " (en mémoire)" : "";
+      $("geminiStatusText").className = "gemini-status";
+      $("geminiStatusText").textContent = `✦ ${labelMode} · ${entry.model}${suffix} — modifiable avant enregistrement :`;
+      const answerEl = $("geminiAnswerInput");
+      answerEl.value = entry.text;
+      answerEl.classList.toggle("detailed", mode === "detailed");
+      answerEl.style.display = "block";
+      $("btnGeminiToComment").style.display = "inline-flex";
+      $("btnGeminiCopy").style.display = "inline-flex";
+      $("btnGeminiRetry").style.display = "inline-flex";
+      $("btnGeminiDeepen").style.display = mode === "short" ? "inline-flex" : "none";
+      setStatus(`Explication Gemini (${labelMode.toLowerCase()}) prête`);
+    }
+
+    function closeGeminiModal() {
+      if (geminiAbortCtrl) { geminiAbortCtrl.abort(); geminiAbortCtrl = null; }
+      $("geminiModal").classList.remove("open");
+      geminiRequestPayload = null;
+      geminiCache = { short: null, detailed: null };
+    }
+
+    async function fetchGeminiExplanation(payload, mode = geminiActiveMode, forceRefresh = false) {
+      geminiActiveMode = mode === "detailed" ? "detailed" : "short";
+      syncGeminiModeUI(geminiActiveMode);
+
       const apiKey = getGeminiApiKey(), statusEl = $("geminiStatusText"), answerEl = $("geminiAnswerInput");
-      const setupEl = $("geminiSetupBox"), btnSave = $("btnGeminiToComment"), btnCopy = $("btnGeminiCopy"), btnRetry = $("btnGeminiRetry");
-      answerEl.style.display = "none"; btnSave.style.display = "none"; btnCopy.style.display = "none"; btnRetry.style.display = "none";
+      const setupEl = $("geminiSetupBox"), btnSave = $("btnGeminiToComment"), btnCopy = $("btnGeminiCopy");
+      const btnRetry = $("btnGeminiRetry"), btnDeepen = $("btnGeminiDeepen");
+
+      if (!forceRefresh && geminiCache[geminiActiveMode]) {
+        if (geminiAbortCtrl) { geminiAbortCtrl.abort(); geminiAbortCtrl = null; }
+        setupEl.style.display = "none";
+        renderGeminiSuccess(geminiCache[geminiActiveMode], geminiActiveMode, true);
+        return;
+      }
+
+      answerEl.style.display = "none";
+      btnSave.style.display = "none";
+      btnCopy.style.display = "none";
+      btnRetry.style.display = "none";
+      btnDeepen.style.display = "none";
       statusEl.className = "gemini-status";
 
       if (!apiKey) {
-        setupEl.style.display = "flex"; statusEl.textContent = "Aucune clé API configurée sur cet appareil.";
-        setTimeout(() => $("geminiModalKeyInput").focus(), 30); return;
+        setupEl.style.display = "flex";
+        statusEl.textContent = "Aucune clé API configurée sur cet appareil.";
+        setTimeout(() => $("geminiModalKeyInput").focus(), 30);
+        return;
       }
 
-      setupEl.style.display = "none"; statusEl.textContent = "✦ Gemini rédige une explication simple..."; setStatus("✦ Interrogation de Gemini...");
+      setupEl.style.display = "none";
+      const isDetailed = geminiActiveMode === "detailed";
+      statusEl.textContent = isDetailed
+        ? "✦ Gemini prépare une explication détaillée..."
+        : "✦ Gemini rédige une explication rapide...";
+      setStatus(isDetailed ? "✦ Explication détaillée en cours..." : "✦ Interrogation de Gemini...");
+
       if (geminiAbortCtrl) geminiAbortCtrl.abort();
       geminiAbortCtrl = new AbortController();
 
       const preferred = getGeminiModel();
       const modelsToTry = [preferred, ...GEMINI_FALLBACK_MODELS.filter(m => m !== preferred)];
-      const promptLines = [
-        "Tu es un assistant pédagogique concis qui aide un lecteur à comprendre un document PDF.",
-        "Explique ou définis en français le passage sélectionné ci-dessous de manière claire, juste et accessible pour un novice.",
-        "Règles strictes : réponds en 2 à 4 phrases courtes maximum, en texte brut lisible (sans titre, sans gras Markdown **, sans formule d'introduction comme 'Voici...').",
-        "Appuie-toi sur le contexte fourni pour choisir le bon sens du terme ou de la phrase."
-      ];
-      if (payload.context) promptLines.push(`\nContexte autour du passage (page ${payload.page}) :\n"""\n${payload.context}\n"""`);
-      promptLines.push(`\nPassage sélectionné à expliquer :\n"""\n${payload.text}\n"""`);
-      const promptText = promptLines.join("\n");
+      const { systemText, userText } = buildGeminiPrompts(payload, geminiActiveMode);
+      const maxTokens = isDetailed ? 4096 : 2048;
 
       const tryModelList = async (list) => {
         let lastErr = "Impossible de joindre l'API Gemini.", fatalKey = false;
@@ -1668,17 +1781,22 @@
               method: "POST",
               headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
               signal: geminiAbortCtrl.signal,
-              body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: promptText }] }], generationConfig: { maxOutputTokens: 2048 } })
+              body: JSON.stringify({
+                systemInstruction: { parts: [{ text: systemText }] },
+                contents: [{ role: "user", parts: [{ text: userText }] }],
+                generationConfig: { maxOutputTokens: maxTokens }
+              })
             });
             if (!res.ok) {
               let apiMsg = ""; try { apiMsg = (await res.json())?.error?.message || ""; } catch {}
               if (res.status === 404) { lastErr = `Modèle ${model} indisponible.`; continue; }
               if (res.status === 429) { lastErr = `Quota atteint sur ${model} (niveau gratuit).`; continue; }
-              if (res.status === 400 || res.status === 401 || res.status === 403) {
+              if (res.status === 401 || res.status === 403 || (res.status === 400 && /api[_ ]?key|invalid.*key/i.test(apiMsg))) {
                 lastErr = `Clé API refusée ou invalide (${res.status}). Vérifie ta clé dans AI Studio.${apiMsg ? " " + apiMsg : ""}`;
                 fatalKey = true; break;
               }
-              lastErr = `Erreur API (${res.status})${apiMsg ? " : " + apiMsg : ""}`; break;
+              lastErr = `Erreur API (${res.status})${apiMsg ? " : " + apiMsg : ""}`;
+              continue;
             }
             const data = await res.json(), parts = data?.candidates?.[0]?.content?.parts || [];
             const visible = parts.filter(p => !p.thought && typeof p.text === "string").map(p => p.text).join("").trim();
@@ -1695,7 +1813,6 @@
       let result = await tryModelList(modelsToTry);
       if (result.aborted) return;
 
-      // Si aucun modèle par défaut n'a répondu, interroger ListModels pour détecter un modèle actif sur cette clé
       if (!result.ok && !result.fatalKey) {
         statusEl.textContent = "✦ Recherche d'un modèle Gemini disponible sur ta clé...";
         const discovered = (await discoverGeminiModels(apiKey, geminiAbortCtrl.signal)).filter(m => !modelsToTry.includes(m)).slice(0, 4);
@@ -1708,18 +1825,21 @@
       geminiAbortCtrl = null;
       if (!result.ok) {
         if (result.fatalKey) { setupEl.style.display = "flex"; $("geminiModalKeyInput").value = apiKey; }
-        statusEl.className = "gemini-status error"; statusEl.textContent = result.error;
-        btnRetry.style.display = "inline-flex"; setStatus("Erreur Gemini"); return;
+        statusEl.className = "gemini-status error";
+        statusEl.textContent = result.error;
+        btnRetry.style.display = "inline-flex";
+        setStatus("Erreur Gemini");
+        return;
       }
 
       if (result.model !== preferred) {
         localStorage.setItem(GEMINI_MODEL_STORAGE, result.model);
         syncGeminiKeyUI();
       }
-      statusEl.textContent = `✦ Réponse prête (${result.model}) — modifiable avant enregistrement :`;
-      answerEl.value = result.text.replace(/\*\*(.*?)\*\*/g, "$1").trim();
-      answerEl.style.display = "block"; btnSave.style.display = "inline-flex"; btnCopy.style.display = "inline-flex"; btnRetry.style.display = "inline-flex";
-      setStatus("Explication Gemini prête");
+      const cleanText = result.text.replace(/\*\*(.*?)\*\*/g, "$1").replace(/^#{1,4}\s+/gm, "").trim();
+      const entry = { text: cleanText, model: result.model };
+      geminiCache[geminiActiveMode] = entry;
+      renderGeminiSuccess(entry, geminiActiveMode, false);
     }
 
     function openGeminiForSelection() {
@@ -1727,22 +1847,39 @@
       const savedPayload = { text: payload.text, context: payload.context || "", rects: payload.rects.map(r => ({ ...r })), page: payload.page };
       window.getSelection()?.removeAllRanges(); hideSelectionActionBar();
       geminiRequestPayload = savedPayload;
+      geminiCache = { short: null, detailed: null };
+      geminiActiveMode = getGeminiDefaultMode();
       $("geminiModalTitle").textContent = `Explication Gemini (p.${savedPayload.page})`;
       $("geminiModalQuote").textContent = `« ${savedPayload.text} »`;
       $("geminiModalKeyInput").value = "";
       $("geminiModal").classList.add("open");
-      fetchGeminiExplanation(savedPayload);
+      fetchGeminiExplanation(savedPayload, geminiActiveMode, false);
     }
 
+    document.querySelectorAll(".gemini-mode-btn").forEach(btn => {
+      btn.onclick = () => {
+        if (!geminiRequestPayload) return;
+        const targetMode = btn.dataset.mode === "detailed" ? "detailed" : "short";
+        if (targetMode === geminiActiveMode && geminiCache[targetMode]) return;
+        fetchGeminiExplanation(geminiRequestPayload, targetMode, false);
+      };
+    });
+    $("btnGeminiDeepen").onclick = () => {
+      if (geminiRequestPayload) fetchGeminiExplanation(geminiRequestPayload, "detailed", false);
+    };
     $("btnCloseGeminiModal").onclick = closeGeminiModal;
     $("btnCloseGeminiTop").onclick = closeGeminiModal;
     $("btnGeminiModalSaveKey").onclick = () => {
       const val = $("geminiModalKeyInput").value.trim(); if (!val) return;
       localStorage.setItem(GEMINI_KEY_STORAGE, val); syncGeminiKeyUI();
-      if (geminiRequestPayload) fetchGeminiExplanation(geminiRequestPayload);
+      if (geminiRequestPayload) fetchGeminiExplanation(geminiRequestPayload, geminiActiveMode, true);
     };
     $("geminiModalKeyInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("btnGeminiModalSaveKey").click(); } });
-    $("btnGeminiRetry").onclick = () => { if (geminiRequestPayload) fetchGeminiExplanation(geminiRequestPayload); };
+    $("btnGeminiRetry").onclick = () => {
+      if (!geminiRequestPayload) return;
+      geminiCache[geminiActiveMode] = null;
+      fetchGeminiExplanation(geminiRequestPayload, geminiActiveMode, true);
+    };
     $("btnGeminiCopy").onclick = async () => {
       const txt = $("geminiAnswerInput").value.trim(); if (!txt) return;
       try { await navigator.clipboard.writeText(txt); } catch { $("geminiAnswerInput").select(); document.execCommand("copy"); }
